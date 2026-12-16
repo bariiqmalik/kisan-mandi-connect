@@ -1,5 +1,5 @@
 /**
- * Kisan Mandi Connect - Core Web Application Logic
+ * Sahi Mandi - Core Web Application Logic
  * Integrates:
  * - Graph Data Structure with Handcrafted Dijkstra's Algorithm
  * - Handcrafted QuickSort & MergeSort with Step Counters
@@ -367,9 +367,22 @@ function findNearestRoadNodes(lat, lng, maxCount = 3) {
     return calculated.slice(0, maxCount);
 }
 
+function normalizeLocationQuery(raw) {
+    return String(raw || '')
+        .replace(/^📍\s*/g, '')
+        .replace(/^your location\s*\((.+)\)$/i, '$1')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+}
+
 function searchPanIndiaLocations(query, limit = 8) {
-    const q = (query || '').trim().toLowerCase();
+    const q = normalizeLocationQuery(query);
     if (!q) return [];
+
+    const parenMatch = q.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+    const qBase = parenMatch ? parenMatch[1].trim() : q;
+    const qHint = parenMatch ? parenMatch[2].trim() : '';
 
     const candidates = [];
     const seen = new Set();
@@ -379,10 +392,31 @@ function searchPanIndiaLocations(query, limit = 8) {
         if (seen.has(key)) return;
         seen.add(key);
 
-        const matchScore = (name.toLowerCase().startsWith(q) ? 4 : 0) +
-                           (name.toLowerCase().includes(q) ? 2 : 0) +
-                           ((district && district.toLowerCase().includes(q)) ? 1 : 0) +
-                           ((state && state.toLowerCase().includes(q)) ? 1 : 0);
+        const nLower = (name || '').toLowerCase();
+        const dLower = (district || '').toLowerCase();
+        const sLower = (state || '').toLowerCase();
+        const fullStateLabel = `${nLower} (${sLower})`;
+        const fullDistStateLabel = dLower ? `${nLower} (${dLower}, ${sLower})` : fullStateLabel;
+        const hintMatches = !qHint || sLower.includes(qHint) || dLower.includes(qHint) || qHint.includes(sLower) || qHint.includes(dLower);
+
+        let matchScore = 0;
+        if (nLower === q || fullStateLabel === q || fullDistStateLabel === q) {
+            matchScore += 12;
+        } else if (qBase && nLower === qBase && hintMatches) {
+            matchScore += 10;
+        }
+        if (nLower.startsWith(q) || (qBase.length >= 2 && nLower.startsWith(qBase) && hintMatches)) {
+            matchScore += 4;
+        }
+        if (nLower.includes(q) || (qBase.length >= 2 && nLower.includes(qBase) && hintMatches)) {
+            matchScore += 2;
+        }
+        if (dLower && (dLower.includes(q) || (qBase.length >= 2 && dLower.includes(qBase) && hintMatches))) {
+            matchScore += 1;
+        }
+        if (sLower && (sLower.includes(q) || (qBase.length >= 2 && sLower.includes(qBase)))) {
+            matchScore += 1;
+        }
 
         if (matchScore > 0) {
             candidates.push({ name, district, state, lat, lng, type, matchScore });
@@ -421,13 +455,22 @@ function getOriginDisplayName(villageName) {
     return villageName || (VILLAGES[0] ? VILLAGES[0].name : "Junnar");
 }
 
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function showToast(message, type = 'info') {
     const container = document.getElementById('kisanToastContainer');
     if (!container) return;
     const toast = document.createElement('div');
     toast.className = `kisan-toast ${type}`;
     const icon = type === 'success' ? '✅' : type === 'warning' ? '⚠️' : '📍';
-    toast.innerHTML = `<span>${icon}</span> <span>${message}</span>`;
+    toast.innerHTML = `<span>${icon}</span> <span>${escapeHtml(message)}</span>`;
     container.appendChild(toast);
     setTimeout(() => {
         toast.classList.add('toast-fade-out');
@@ -437,6 +480,9 @@ function showToast(message, type = 'info') {
 
 function setUserLocation(lat, lng, displayName, source = 'manual', options = {}) {
     const silent = Boolean(options && options.silent);
+    const exactNode = (options && options.exactNodeName && roadGraph && roadGraph.adjList && roadGraph.adjList.has(options.exactNodeName))
+        ? options.exactNodeName
+        : null;
     const nodeName = "Your Farm Location";
 
     // 1. Remove previous dynamic road connections for user farm if present
@@ -462,13 +508,17 @@ function setUserLocation(lat, lng, displayName, source = 'manual', options = {})
         source: source
     };
 
-    // 2. Connect user location to closest 3 road network nodes
+    // 2. Connect user location directly to exact graph node or closest 3 road network nodes
     if (roadGraph) {
-        const nearest = findNearestRoadNodes(lat, lng, 3);
         roadGraph.addNode(nodeName);
-        nearest.forEach(nn => {
-            roadGraph.addRoad(nodeName, nn.name, nn.roadKm, "Connecting Highway Link");
-        });
+        if (exactNode) {
+            roadGraph.addRoad(nodeName, exactNode, 0, "Selected Origin");
+        } else {
+            const nearest = findNearestRoadNodes(lat, lng, 3);
+            nearest.forEach(nn => {
+                roadGraph.addRoad(nodeName, nn.name, nn.roadKm, "Connecting Highway Link");
+            });
+        }
     }
 
     // 3. Update hidden villageSelect
@@ -500,7 +550,7 @@ function setUserLocation(lat, lng, displayName, source = 'manual', options = {})
     }
     const originDisp = document.getElementById('mapOriginDisplay');
     if (originDisp) {
-        originDisp.innerHTML = `Origin: <strong>${currentUserLocation.displayName}</strong>`;
+        originDisp.innerHTML = `Origin: <strong>${escapeHtml(currentUserLocation.displayName)}</strong>`;
     }
 
     // 5. Update Map Marker
@@ -535,16 +585,25 @@ function updateUserLocationMarkerOnMap(lat, lng, displayName) {
             iconAnchor: [16, 16],
             popupAnchor: [0, -18]
         });
-        userLocationMarker = L.marker([lat, lng], { icon: customIcon, draggable: true }).addTo(leafletMap);
+        userLocationMarker = L.marker([lat, lng], {
+            icon: customIcon,
+            draggable: true,
+            title: 'Your Farm Origin (Drag to move)',
+            alt: 'Your Farm Origin (Drag to move)'
+        }).addTo(leafletMap);
+        const markerEl = userLocationMarker.getElement();
+        if (markerEl) {
+            markerEl.setAttribute('aria-label', 'Your Farm Origin (Drag to move)');
+        }
         userLocationMarker.on('dragend', (e) => {
             const pos = e.target.getLatLng();
             const nearest = findNearestRoadNodes(pos.lat, pos.lng, 1)[0];
             const placeName = nearest ? `near ${nearest.name} (${nearest.state || ''})` : `Farm (${pos.lat.toFixed(2)}°, ${pos.lng.toFixed(2)}°)`;
             setUserLocation(pos.lat, pos.lng, `📍 Your Location (${placeName})`, 'drag');
-            showToast(`Farm origin moved to ${placeName}! Route recalculated.`, 'success');
+            showToast(`Farm origin moved to ${placeName}. Route recalculated.`, 'success');
         });
     }
-    userLocationMarker.bindTooltip(`📍 Your Location: <strong>${displayName}</strong><br><small style="opacity:0.85;">Drag anywhere to change origin</small>`, {
+    userLocationMarker.bindTooltip(`📍 Your Location: <strong>${escapeHtml(displayName)}</strong><br><small style="opacity:0.85;">Drag anywhere to change origin</small>`, {
         direction: 'top',
         offset: [0, -12],
         className: 'minimal-map-tooltip'
@@ -586,7 +645,7 @@ function requestUserGeolocation(isAutoPrompt = false) {
 
             setUserLocation(lat, lng, `📍 Your Location (${detectedName})`, 'gps');
             closeLocationPromptModal();
-            showToast(`GPS Location detected: ${detectedName}! Mandi routes updated.`, 'success');
+            showToast(`GPS location detected: ${detectedName}. Mandi routes updated.`, 'success');
 
             if (leafletMap) {
                 leafletMap.flyTo([lat, lng], 8, { duration: 1.2 });
@@ -606,6 +665,7 @@ function requestUserGeolocation(isAutoPrompt = false) {
 }
 
 function startMapPickMode() {
+    ensureMapInitialized();
     closeLocationPromptModal();
     isMapPickingMode = true;
 
@@ -647,6 +707,112 @@ function closeLocationPromptModal() {
     const modal = document.getElementById('locationPromptModal');
     if (modal) modal.classList.add('hidden');
     localStorage.setItem('kisan_loc_modal_dismissed', 'true');
+}
+
+let resolveLocationSeq = 0;
+let activeGeocodeController = null;
+
+async function resolveLocationQuery(rawQuery, options = {}) {
+    const query = (rawQuery || '').trim();
+    if (!query) return { ok: false, reason: 'empty' };
+
+    const mySeq = ++resolveLocationSeq;
+    const { allowGeocode = true, flyMap = true, silentToast = false } = options;
+
+    if (currentUserLocation && normalizeLocationQuery(query) === normalizeLocationQuery(currentUserLocation.displayName)) {
+        return { ok: true, alreadySynced: true };
+    }
+
+    // 1. Direct or partial match in national agricultural dataset
+    const localMatches = searchPanIndiaLocations(query, 8);
+    if (localMatches.length > 0) {
+        if (activeGeocodeController) {
+            activeGeocodeController.abort();
+            activeGeocodeController = null;
+        }
+        const best = localMatches[0];
+        const disp = `${best.name} (${best.state})`;
+        setUserLocation(best.lat, best.lng, disp, 'manual', { silent: true, exactNodeName: best.name });
+        if (flyMap && leafletMap) {
+            leafletMap.flyTo([best.lat, best.lng], 8, { duration: 1.0 });
+        }
+        if (!silentToast) {
+            showToast(`Origin set to ${best.name}. Mandi routes updated.`, 'success');
+        }
+        return { ok: true, location: best, displayName: disp };
+    }
+
+    // 2. Coordinate pair input (e.g., "19.21, 73.88")
+    const coordMatch = query.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    if (coordMatch) {
+        const lat = parseFloat(coordMatch[1]);
+        const lng = parseFloat(coordMatch[2]);
+        if (lat >= 6 && lat <= 38 && lng >= 68 && lng <= 98) {
+            if (activeGeocodeController) {
+                activeGeocodeController.abort();
+                activeGeocodeController = null;
+            }
+            const nearest = findNearestRoadNodes(lat, lng, 1)[0];
+            const disp = nearest ? `Near ${nearest.name} (${nearest.state})` : `Coords (${lat.toFixed(2)}°, ${lng.toFixed(2)}°)`;
+            setUserLocation(lat, lng, disp, 'manual', { silent: true });
+            if (flyMap && leafletMap) leafletMap.flyTo([lat, lng], 8, { duration: 1.0 });
+            if (!silentToast) showToast(`Origin mapped to nearest road node (${nearest ? nearest.name : disp}).`, 'success');
+            return { ok: true, displayName: disp };
+        }
+    }
+
+    // 3. Online forward geocoding fallback via OpenStreetMap Nominatim
+    if (allowGeocode && typeof fetch === 'function') {
+        if (activeGeocodeController) {
+            activeGeocodeController.abort();
+        }
+        const ctrl = new AbortController();
+        activeGeocodeController = ctrl;
+        const timer = setTimeout(() => ctrl.abort(), 4500);
+        try {
+            const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&limit=1&q=${encodeURIComponent(query)}`;
+            const res = await fetch(url, { headers: { 'Accept': 'application/json' }, signal: ctrl.signal });
+            clearTimeout(timer);
+            if (mySeq !== resolveLocationSeq) {
+                return { ok: true, superseded: true };
+            }
+            if (res.ok) {
+                const items = await res.json();
+                if (mySeq !== resolveLocationSeq) {
+                    return { ok: true, superseded: true };
+                }
+                if (Array.isArray(items) && items.length > 0) {
+                    const hit = items[0];
+                    const lat = parseFloat(hit.lat);
+                    const lng = parseFloat(hit.lon);
+                    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                        const nearest = findNearestRoadNodes(lat, lng, 1)[0];
+                        const shortLabel = (hit.display_name || query).split(',').slice(0, 2).join(', ').trim();
+                        const disp = nearest ? `${shortLabel} (via ${nearest.name})` : shortLabel;
+                        setUserLocation(lat, lng, disp, 'geocode', { silent: true });
+                        if (flyMap && leafletMap) leafletMap.flyTo([lat, lng], 8, { duration: 1.0 });
+                        if (!silentToast) showToast(`Origin resolved to ${shortLabel}. Routes connected via ${nearest ? nearest.name : 'highway network'}.`, 'success');
+                        return { ok: true, displayName: disp };
+                    }
+                }
+            }
+        } catch (e) {
+            clearTimeout(timer);
+            if (e && e.name === 'AbortError') {
+                return mySeq !== resolveLocationSeq ? { ok: true, superseded: true } : { ok: false, reason: 'aborted' };
+            }
+            // Network/offline timeout falls through to validation notice
+        } finally {
+            if (activeGeocodeController === ctrl) {
+                activeGeocodeController = null;
+            }
+        }
+    }
+
+    if (mySeq !== resolveLocationSeq) {
+        return { ok: true, superseded: true };
+    }
+    return { ok: false, reason: 'not_found', query };
 }
 
 function initLocationAutocomplete() {
@@ -732,8 +898,8 @@ function initLocationAutocomplete() {
             const disp = `${loc.name} (${loc.state})`;
             inputEl.value = disp;
             dropdownEl.classList.add('hidden');
-            setUserLocation(loc.lat, loc.lng, disp, 'manual');
-            showToast(`Origin set to ${loc.name}! Mandi routes updated.`, 'success');
+            setUserLocation(loc.lat, loc.lng, disp, 'manual', { exactNodeName: loc.name });
+            showToast(`Origin set to ${loc.name}. Mandi routes updated.`, 'success');
             if (leafletMap) {
                 leafletMap.flyTo([loc.lat, loc.lng], 8, { duration: 1.0 });
             }
@@ -786,8 +952,8 @@ function initLocationAutocomplete() {
 
                 item.innerHTML = `
                     <div class="loc-sugg-main">
-                        <span class="loc-sugg-title">${typeIcon} ${loc.name}</span>
-                        <span class="loc-sugg-sub">${loc.district ? loc.district + ' District, ' : ''}${loc.state}</span>
+                        <span class="loc-sugg-title">${typeIcon} ${escapeHtml(loc.name)}</span>
+                        <span class="loc-sugg-sub">${loc.district ? escapeHtml(loc.district) + ' District, ' : ''}${escapeHtml(loc.state)}</span>
                     </div>
                     <span class="loc-sugg-badge">${typeBadge}</span>
                 `;
@@ -801,6 +967,27 @@ function initLocationAutocomplete() {
             dropdownEl.innerHTML = '';
             dropdownEl.appendChild(frag);
             dropdownEl.classList.remove('hidden');
+        });
+
+        inputEl.addEventListener('keydown', async (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                dropdownEl.classList.add('hidden');
+                const res = await resolveLocationQuery(inputEl.value, { allowGeocode: true, flyMap: true });
+                if (res.superseded || res.reason === 'aborted') return;
+                if (res.ok) {
+                    if (typeof calculateNetProfits === 'function') {
+                        calculateNetProfits({ isUserAction: true });
+                    }
+                    if (onSelected && res.location) onSelected(res.location);
+                } else if (res.reason === 'empty') {
+                    showToast('Please enter a village, city, or district name.', 'warning');
+                } else {
+                    showToast(`No matching road node found for "${inputEl.value.trim()}". Select a suggestion, use GPS, or pick on the map.`, 'warning');
+                }
+            } else if (e.key === 'Escape') {
+                dropdownEl.classList.add('hidden');
+            }
         });
 
         document.addEventListener('click', (e) => {
@@ -1528,6 +1715,10 @@ class PriceBST {
 // ==========================================
 
 function solve01Knapsack(lots, capacity) {
+    if (!Number.isInteger(capacity) || capacity < 10 || capacity > 250) {
+        return null;
+    }
+
     const n = lots.length;
     // dp[i][w] = max profit considering first i lots with weight limit w
     const dp = Array.from({ length: n + 1 }, () => new Array(capacity + 1).fill(0));
@@ -1537,7 +1728,7 @@ function solve01Knapsack(lots, capacity) {
         const val = lots[i - 1].profit;
 
         for (let w = 1; w <= capacity; w++) {
-            if (wt <= w) {
+            if (val > 0 && wt <= w) {
                 dp[i][w] = Math.max(dp[i - 1][w], val + dp[i - 1][w - wt]);
             } else {
                 dp[i][w] = dp[i - 1][w];
@@ -1577,6 +1768,176 @@ function solve01Knapsack(lots, capacity) {
 
 let lastRankedResults = [];
 let lastOriginVillage = "";
+let showAllMandis = false;
+const INITIAL_MANDI_LIMIT = 15;
+let cardsRenderPending = false;
+let tableRenderPending = false;
+let mapInitStarted = false;
+let mapInitObserver = null;
+
+function createComparisonTableFragment(displayResults, originDisplay) {
+    const tableFrag = document.createDocumentFragment();
+    displayResults.forEach(r => {
+        const isBest = r.rank === 1;
+        const row = document.createElement('tr');
+        row.setAttribute('data-mandi-id', r.mandi.id);
+        if (isBest) row.classList.add('best-row');
+
+        const destName = escapeHtml(r.routePath[r.routePath.length - 1]);
+        const fullRoute = r.routePath.map(escapeHtml).join(' → ');
+        const routeHtml = r.routePath.length <= 2
+            ? `<span class="route-origin-pill">Your Location</span> <span class="route-sep">→</span> <span class="route-dest-pill">${destName}</span>`
+            : `<span class="route-origin-pill">Your Location</span> <span class="route-sep">→</span> <span class="route-mid">...</span> <span class="route-sep">→</span> <span class="route-dest-pill">${destName}</span>`;
+
+        const tripBadge = r.trips > 1 ? `<div class="text-xs text-muted">${r.trips} trips</div>` : '';
+        const rowHandlingTitle = r.crop.category === 'GRAIN' ? 'Bagging' : 'Spoilage';
+
+        row.innerHTML = `
+            <td class="text-center font-bold">${isBest ? '<span style="color:var(--accent-primary);font-weight:800;">#1</span>' : '#' + r.rank}</td>
+            <td>
+                <strong>${escapeHtml(r.mandi.name)}</strong>
+                <div class="text-xs text-muted">${escapeHtml(r.mandi.district)}, ${escapeHtml(r.mandi.state)}</div>
+            </td>
+            <td>${r.distanceKm.toFixed(1)} km</td>
+            <td data-field="price">₹${r.pricePerQtl.toFixed(2)}</td>
+            <td data-field="gross">₹${r.grossRevenue.toLocaleString('en-IN')}</td>
+            <td data-field="freight">-₹${r.transportCost.toLocaleString('en-IN')}${tripBadge}</td>
+            <td data-field="cess">-₹${r.cessAmount.toLocaleString('en-IN')}<div class="text-xs text-muted">${(r.mandi.cess * 100).toFixed(1)}%</div></td>
+            <td data-field="handling">-₹${r.handlingDeduction.toLocaleString('en-IN')}<div class="text-xs text-muted">${rowHandlingTitle}</div></td>
+            <td data-field="net" class="font-bold ${r.netProfit > 0 ? 'text-profit' : 'text-danger'}">
+                ₹${r.netProfit.toLocaleString('en-IN')}
+            </td>
+            <td class="text-xs text-muted route-col" title="Route from Your Location (${escapeHtml(originDisplay)}): ${fullRoute} (${r.distanceKm.toFixed(1)} km)">
+                ${routeHtml}
+            </td>
+            <td class="action-cell">
+                <button type="button" class="btn-table-action" data-row-action="map" title="View on Road Map">🗺️ Map</button>
+                <button type="button" class="btn-table-action primary" data-row-action="knap" title="Optimize Truck for this Mandi">Truck</button>
+            </td>
+        `;
+        const mapBtn = row.querySelector('[data-row-action="map"]');
+        const knapBtn = row.querySelector('[data-row-action="knap"]');
+        if (mapBtn) mapBtn.addEventListener('click', (e) => { e.stopPropagation(); connectBestToMap(r.mandi.name); });
+        if (knapBtn) knapBtn.addEventListener('click', (e) => { e.stopPropagation(); connectBestToKnapsack(r.mandi.id); });
+        row.addEventListener('click', () => highlightPathOnMap(r.routePath, { shouldFitBounds: true }));
+        tableFrag.appendChild(row);
+    });
+    return tableFrag;
+}
+
+function createMobileCardsFragment(displayResults) {
+    const cardsFrag = document.createDocumentFragment();
+    displayResults.forEach(r => {
+        const isBest = r.rank === 1;
+        const card = document.createElement('div');
+        card.className = `mandi-mobile-card ${isBest ? 'best-card' : ''}`;
+        card.setAttribute('data-mandi-id', r.mandi.id);
+        const cardHandlingLbl = r.crop.category === 'GRAIN' ? 'Bagging' : 'Spoilage';
+        const cardRealiz = r.grossRevenue > 0 ? ((r.netProfit / r.grossRevenue) * 100).toFixed(1) : '0.0';
+        const escapedRouteSegs = r.routePath.slice(1).map(escapeHtml).join(' <span class="route-sep">→</span> ');
+
+        card.innerHTML = `
+            <div class="mandi-card-header">
+                <div>
+                    <h3 class="mandi-card-title">${escapeHtml(r.mandi.name)}</h3>
+                    <span class="text-xs text-muted">${escapeHtml(r.mandi.district)}, ${escapeHtml(r.mandi.state)} • ${r.distanceKm.toFixed(1)} km${r.trips > 1 ? ` • ${r.trips} trips` : ''}</span>
+                </div>
+                <span class="mandi-card-rank ${isBest ? 'best-rank' : ''}">${isBest ? '#1 Best' : '#' + r.rank}</span>
+            </div>
+            <div class="mandi-card-net">
+                <span class="lbl">Estimated Net Profit:</span>
+                <div data-field="net" class="val ${r.netProfit > 0 ? 'text-profit' : 'text-danger'}">₹${r.netProfit.toLocaleString('en-IN')}</div>
+            </div>
+            <div class="mandi-card-stats">
+                <div class="mandi-card-stat">
+                    <span class="lbl">Mandi Price</span>
+                    <span class="sub" data-field="price">₹${r.pricePerQtl.toFixed(2)}/qtl</span>
+                </div>
+                <div class="mandi-card-stat">
+                    <span class="lbl">Gross Revenue</span>
+                    <span class="sub" data-field="gross">₹${r.grossRevenue.toLocaleString('en-IN')}</span>
+                </div>
+                <div class="mandi-card-stat">
+                    <span class="lbl">Freight${r.trips > 1 ? ` (${r.trips}x)` : ''}</span>
+                    <span class="sub" data-field="freight">-₹${r.transportCost.toLocaleString('en-IN')}</span>
+                </div>
+                <div class="mandi-card-stat">
+                    <span class="lbl">APMC Cess</span>
+                    <span class="sub" data-field="cess">-₹${r.cessAmount.toLocaleString('en-IN')}</span>
+                </div>
+                <div class="mandi-card-stat">
+                    <span class="lbl">${cardHandlingLbl}</span>
+                    <span class="sub" data-field="handling">-₹${r.handlingDeduction.toLocaleString('en-IN')}</span>
+                </div>
+                <div class="mandi-card-stat">
+                    <span class="lbl">Realization</span>
+                    <span class="sub" data-field="realization">${cardRealiz}%</span>
+                </div>
+            </div>
+            <div class="mandi-card-route">
+                <svg style="width:13px;height:13px;margin-right:4px;vertical-align:-2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+                <span class="route-origin-pill">Your Location</span> <span class="route-sep">→</span> ${escapedRouteSegs}
+            </div>
+            <div class="mandi-card-actions">
+                <button type="button" class="btn-table-action" data-card-action="map">Route on Map</button>
+                <button type="button" class="btn-table-action primary" data-card-action="knap">Optimize Truck</button>
+            </div>
+        `;
+        const mapBtn = card.querySelector('[data-card-action="map"]');
+        const knapBtn = card.querySelector('[data-card-action="knap"]');
+        if (mapBtn) mapBtn.addEventListener('click', (e) => { e.stopPropagation(); connectBestToMap(r.mandi.name); });
+        if (knapBtn) knapBtn.addEventListener('click', (e) => { e.stopPropagation(); connectBestToKnapsack(r.mandi.id); });
+        card.addEventListener('click', () => highlightPathOnMap(r.routePath, { shouldFitBounds: true }));
+        cardsFrag.appendChild(card);
+    });
+    return cardsFrag;
+}
+
+function updateResultsPaginationUI(totalCount, shownCount) {
+    const pagBar = document.getElementById('resultsPaginationBar');
+    const countSummary = document.getElementById('resultsCountSummary');
+    const toggleAllBtn = document.getElementById('btnToggleAllMandis');
+    if (!pagBar || !countSummary || !toggleAllBtn) return;
+
+    if (totalCount > INITIAL_MANDI_LIMIT) {
+        pagBar.classList.remove('hidden');
+        countSummary.textContent = showAllMandis
+            ? `Showing all ${totalCount} mandis`
+            : `Showing top ${shownCount} of ${totalCount} mandis`;
+        toggleAllBtn.textContent = showAllMandis
+            ? `Show Top ${INITIAL_MANDI_LIMIT} Mandis`
+            : `Show All ${totalCount} Mandis`;
+    } else {
+        pagBar.classList.add('hidden');
+    }
+}
+
+function syncActiveResultsView() {
+    if (!lastRankedResults || lastRankedResults.length === 0) return;
+    const displayResults = showAllMandis ? lastRankedResults : lastRankedResults.slice(0, INITIAL_MANDI_LIMIT);
+    const originDisplay = getOriginDisplayName(lastOriginVillage);
+    const tableBody = document.getElementById('mandiTableBody');
+    const tableWrapper = document.getElementById('tableViewWrapper');
+    const cardsWrapper = document.getElementById('cardsViewWrapper');
+
+    if (cardsWrapper && !cardsWrapper.classList.contains('hidden')) {
+        cardsWrapper.innerHTML = '';
+        cardsWrapper.appendChild(createMobileCardsFragment(displayResults));
+        cardsRenderPending = false;
+    } else {
+        cardsRenderPending = true;
+    }
+
+    if (tableBody && (!tableWrapper || !tableWrapper.classList.contains('hidden'))) {
+        tableBody.innerHTML = '';
+        tableBody.appendChild(createComparisonTableFragment(displayResults, originDisplay));
+        tableRenderPending = false;
+    } else {
+        tableRenderPending = true;
+    }
+
+    updateResultsPaginationUI(lastRankedResults.length, displayResults.length);
+}
 
 // Fast In-Memory Dijkstra Path Cache for Instant 0ms Calculations
 const dijkstraCache = new Map();
@@ -1586,21 +1947,59 @@ function calculateNetProfits(options = {}) {
     const isInitial = Boolean(options && options.isInitial);
     const cropId = document.getElementById('cropSelect').value;
     const quantity = parseFloat(document.getElementById('quantityInput').value);
+    const manualInput = document.getElementById('manualLocationInput');
+    const typedOrigin = manualInput ? manualInput.value.trim() : '';
+    const errorAlert = document.getElementById('errorAlert');
+    const multiTripNotice = document.getElementById('multiTripNotice');
+    errorAlert.classList.add('hidden');
+
+    if (!isInitial && manualInput && normalizeLocationQuery(typedOrigin) !== normalizeLocationQuery(currentUserLocation.displayName)) {
+        if (!typedOrigin) {
+            errorAlert.textContent = "Please enter or select your origin location before calculating.";
+            errorAlert.classList.remove('hidden');
+            showToast("Please enter or select a valid origin location.", "warning");
+            return false;
+        }
+        const localMatches = searchPanIndiaLocations(typedOrigin, 1);
+        if (localMatches.length > 0) {
+            const bestMatch = localMatches[0];
+            const disp = `${bestMatch.name} (${bestMatch.state})`;
+            showAllMandis = false;
+            setUserLocation(bestMatch.lat, bestMatch.lng, disp, 'manual', { silent: true, exactNodeName: bestMatch.name });
+            if (leafletMap) leafletMap.flyTo([bestMatch.lat, bestMatch.lng], 8, { duration: 1.0 });
+            showToast(`Origin updated to ${bestMatch.name}.`, 'success');
+        } else {
+            errorAlert.textContent = `Origin "${typedOrigin}" has not been confirmed. Press Enter to search, pick a suggestion, or choose on the map.`;
+            errorAlert.classList.remove('hidden');
+            showToast(`Please confirm origin "${typedOrigin}" by pressing Enter or selecting a suggestion.`, "warning");
+            return false;
+        }
+    }
+
     const village = document.getElementById('villageSelect').value;
     const vehicleKey = document.getElementById('vehicleSelect').value;
     const sortAlgo = document.getElementById('algoSelect').value;
 
-    const errorAlert = document.getElementById('errorAlert');
-    errorAlert.classList.add('hidden');
-
     if (!quantity || quantity <= 0) {
         errorAlert.textContent = t('qtyPlaceholder') + " - Please enter a valid quantity greater than 0.";
         errorAlert.classList.remove('hidden');
-        return;
+        if (multiTripNotice) multiTripNotice.classList.add('hidden');
+        return false;
     }
 
     const crop = CROPS[cropId];
     const vehicle = VEHICLES[vehicleKey];
+    const trips = Math.ceil(quantity / vehicle.capacity);
+
+    if (multiTripNotice) {
+        if (quantity > vehicle.capacity) {
+            const totalFixed = vehicle.fixedCost * trips;
+            multiTripNotice.innerHTML = `<strong>Multi-Trip Load Notice:</strong> ${escapeHtml(quantity)} qtl exceeds <strong>${escapeHtml(vehicle.name)}</strong> single-trip limit (${vehicle.capacity} qtl). Freight includes <strong>${trips} trips</strong> (fixed loading charge ₹${vehicle.fixedCost.toLocaleString('en-IN')} × ${trips} = ₹${totalFixed.toLocaleString('en-IN')}). Switch to a larger vehicle to reduce trips.`;
+            multiTripNotice.classList.remove('hidden');
+        } else {
+            multiTripNotice.classList.add('hidden');
+        }
+    }
 
     // 1. Fast memoized Dijkstra shortest path lookup
     let paths;
@@ -1618,27 +2017,33 @@ function calculateNetProfits(options = {}) {
 
         const distanceKm = pathObj.distance;
         const pricePerQtl = mandi.prices[cropId];
-        const grossRevenue = pricePerQtl * quantity;
+        const grossRevenue = Math.round(pricePerQtl * quantity);
 
-        // Transport freight: distance * rate * quantity + fixed loading
-        const transportCost = (distanceKm * vehicle.ratePerKmQtl * quantity) + vehicle.fixedCost;
+        // Transport freight: (distance * rate * quantity) + (fixed loading * trips)
+        const transportCost = Math.round((distanceKm * vehicle.ratePerKmQtl * quantity) + (vehicle.fixedCost * trips));
 
         // APMC market cess
-        const cessAmount = grossRevenue * mandi.cess;
+        const cessAmount = Math.round(grossRevenue * mandi.cess);
 
-        // Spoilage loss
+        // Spoilage loss (PERISHABLE) or Gunny/Jute Bag Packing Cost (GRAIN)
         let transitLoss = 0;
+        let bagPackingCost = 0;
         if (crop.category === "PERISHABLE") {
             const transitHours = distanceKm / 40.0; // 40 km/h avg speed
             const lossPct = Math.min(0.25, transitHours * crop.spoilageRatePerHour);
-            transitLoss = grossRevenue * lossPct;
+            transitLoss = Math.round(grossRevenue * lossPct);
+        } else if (crop.category === "GRAIN" && crop.bagCost) {
+            bagPackingCost = Math.round(crop.bagCost * quantity);
         }
 
-        const netProfit = grossRevenue - transportCost - cessAmount - transitLoss;
+        const handlingDeduction = transitLoss + bagPackingCost;
+        const netProfit = grossRevenue - transportCost - cessAmount - handlingDeduction;
 
         evaluations.push({
             mandi,
             crop,
+            vehicle,
+            trips,
             quantity,
             distanceKm,
             routePath: pathObj.path,
@@ -1647,6 +2052,8 @@ function calculateNetProfits(options = {}) {
             transportCost,
             cessAmount,
             transitLoss,
+            bagPackingCost,
+            handlingDeduction,
             netProfit
         });
     }
@@ -1667,10 +2074,16 @@ function calculateNetProfits(options = {}) {
     // 3. Render Results to UI with batch DocumentFragment
     renderResults(sortedResults, village, sortAlgo, execTime, isUserAction);
 
-    // 4. Update Road Graph route line (without overriding user's zoom or pan)
+    // 4. Keep Truck Load Planner synced with active origin, distance & vehicle
+    if (typeof syncKnapsackWithActiveState === 'function') {
+        syncKnapsackWithActiveState();
+    }
+
+    // 5. Update Road Graph route line (without overriding user's zoom or pan)
     if (sortedResults.length > 0 && !isInitial) {
         highlightPathOnMap(sortedResults[0].routePath, { shouldFitBounds: false });
     }
+    return true;
 }
 
 function renderResults(results, village, algo, execTime, isUserAction = false) {
@@ -1683,7 +2096,9 @@ function renderResults(results, village, algo, execTime, isUserAction = false) {
 
     if (results.length === 0) {
         tableBody.innerHTML = '';
-        bestHero.innerHTML = `<p class="p-4 text-center">No reachable mandis found from ${village}.</p>`;
+        bestHero.innerHTML = `<p class="p-4 text-center">No reachable mandis found from ${escapeHtml(village)}.</p>`;
+        const pagBar = document.getElementById('resultsPaginationBar');
+        if (pagBar) pagBar.classList.add('hidden');
         return;
     }
 
@@ -1697,159 +2112,113 @@ function renderResults(results, village, algo, execTime, isUserAction = false) {
     const realizationPct = best.grossRevenue > 0 ? ((best.netProfit / best.grossRevenue) * 100).toFixed(1) : 0;
     const originDisplay = getOriginDisplayName(village);
 
+    const handlingLabel = best.crop.category === 'GRAIN' ? 'Bagging Cost' : 'Spoilage Loss';
+    const cessPctStr = (best.mandi.cess * 100).toFixed(1);
+    const tripsLabel = `${best.trips} ${best.trips > 1 ? 'trips' : 'trip'}`;
+    const escapedBestRoute = best.routePath.slice(1).map(escapeHtml).join(' <span class="route-sep">→</span> ');
+
     bestHero.innerHTML = `
         <div class="best-badge">
-            <svg style="width:14px;height:14px;margin-right:5px;flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-2.34"/><path d="M14 14.66V17c0 .55.45 1 1 1h2c.55 0 1-.45 1-1v-2.34"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            <svg style="width:14px;height:14px;margin-right:5px;flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-2.34"/><path d="M14 14.66V17c0 .55.45 1 1 1h2c.55 0 1-.45 1-1v-2.34"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
             ${t('bestOptionBadge')}
         </div>
         <div class="best-content-grid">
             <div class="best-info">
-                <h3 class="best-mandi-name">${best.mandi.name}</h3>
-                <p class="best-mandi-sub">${best.mandi.district}, ${best.mandi.state} • Shortest Distance: <strong>${best.distanceKm.toFixed(1)} km</strong></p>
+                <h3 class="best-mandi-name">${escapeHtml(best.mandi.name)}</h3>
+                <p class="best-mandi-sub">${escapeHtml(best.mandi.district)}, ${escapeHtml(best.mandi.state)} • Shortest Distance: <strong>${best.distanceKm.toFixed(1)} km</strong> • ${tripsLabel}</p>
                 <div class="best-route-pill">
-                    <svg style="width:14px;height:14px;margin-right:5px;vertical-align:-2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
-                    <span class="route-origin-pill">📍 Your Location</span> <span class="route-sep">→</span> ${best.routePath.slice(1).join(' <span class="route-sep">→</span> ')}
+                    <svg style="width:14px;height:14px;margin-right:5px;vertical-align:-2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+                    <span class="route-origin-pill">Your Location</span> <span class="route-sep">→</span> ${escapedBestRoute}
                 </div>
                 <div class="best-actions-bar">
-                    <button type="button" class="btn btn-primary best-action-btn" onclick="connectBestToKnapsack('${best.mandi.id}')">
-                        <span class="btn-icon">⚡</span>
-                        <span>Connect & Optimize Truck for ${best.mandi.name}</span>
+                    <button type="button" class="btn btn-primary best-action-btn" data-best-action="knap">
+                        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="14" x="3" y="6" rx="2"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>
+                        <span>Optimize Truck Load</span>
                     </button>
-                    <button type="button" class="btn btn-outline best-action-btn" onclick="connectBestToMap('${best.mandi.name}')">
-                        <span class="btn-icon">🗺️</span>
+                    <button type="button" class="btn btn-outline best-action-btn" data-best-action="map">
+                        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
                         <span>Trace Highway Route (${best.distanceKm.toFixed(0)} km)</span>
                     </button>
                 </div>
             </div>
-            <div class="best-stats">
+            <div class="best-stats" data-best-mandi-id="${best.mandi.id}">
                 <div class="stat-box main-stat">
                     <span class="stat-label">${t('netProfitHeader')}</span>
-                    <span class="stat-value">₹${Math.round(best.netProfit).toLocaleString('en-IN')}</span>
-                    <span class="realization-tag">${realizationPct}% Realization</span>
+                    <span class="stat-value" data-best-field="net">₹${best.netProfit.toLocaleString('en-IN')}</span>
+                    <span class="realization-tag" data-best-field="realization">${realizationPct}% Realization</span>
                 </div>
                 <div class="stat-mini-grid">
                     <div class="stat-box">
                         <span class="stat-label">${t('priceHeader')}</span>
-                        <span class="stat-sub">₹${best.pricePerQtl.toFixed(2)} / qtl</span>
+                        <span class="stat-sub" data-best-field="price">₹${best.pricePerQtl.toFixed(2)} / qtl</span>
                     </div>
                     <div class="stat-box">
                         <span class="stat-label">${t('grossHeader')}</span>
-                        <span class="stat-sub">₹${Math.round(best.grossRevenue).toLocaleString('en-IN')}</span>
+                        <span class="stat-sub" data-best-field="gross">₹${best.grossRevenue.toLocaleString('en-IN')}</span>
                     </div>
                     <div class="stat-box">
                         <span class="stat-label">${t('transportHeader')}</span>
-                        <span class="stat-sub">₹${Math.round(best.transportCost).toLocaleString('en-IN')}</span>
+                        <span class="stat-sub" data-best-field="freight">-₹${best.transportCost.toLocaleString('en-IN')}</span>
                     </div>
+                    <div class="stat-box">
+                        <span class="stat-label">APMC Cess (${cessPctStr}%)</span>
+                        <span class="stat-sub" data-best-field="cess">-₹${best.cessAmount.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">${handlingLabel}</span>
+                        <span class="stat-sub" data-best-field="handling">-₹${best.handlingDeduction.toLocaleString('en-IN')}</span>
+                    </div>
+                </div>
+                <div class="best-formula-note" data-best-field="formula">
+                    Gross ₹${best.grossRevenue.toLocaleString('en-IN')} − Freight ₹${best.transportCost.toLocaleString('en-IN')} − Cess ₹${best.cessAmount.toLocaleString('en-IN')} − ${handlingLabel} ₹${best.handlingDeduction.toLocaleString('en-IN')} = <strong>₹${best.netProfit.toLocaleString('en-IN')}</strong>
                 </div>
             </div>
         </div>
     `;
+    const bestKnapBtn = bestHero.querySelector('[data-best-action="knap"]');
+    const bestMapBtn = bestHero.querySelector('[data-best-action="map"]');
+    if (bestKnapBtn) bestKnapBtn.addEventListener('click', () => connectBestToKnapsack(best.mandi.id));
+    if (bestMapBtn) bestMapBtn.addEventListener('click', () => connectBestToMap(best.mandi.name));
 
     // Render Farmer Insight
     if (nearest.mandi.id !== best.mandi.id && extraProfit > 0) {
         farmerInsight.classList.remove('hidden');
         farmerInsight.innerHTML = `
             <div class="insight-icon" style="display:flex;align-items:center;">
-                <svg style="width:20px;height:20px;color:var(--accent-mandi);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="9" x2="15" y1="18" y2="18"/><line x1="10" x2="14" y1="22" y2="22"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+                <svg style="width:20px;height:20px;color:var(--accent-mandi);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="9" x2="15" y1="18" y2="18"/><line x1="10" x2="14" y1="22" y2="22"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
             </div>
             <div class="insight-text">
                 <strong>${t('farmerInsightTitle')}:</strong>
                 ${t('farmerInsightText')} <span class="profit-highlight">₹${Math.round(extraProfit).toLocaleString('en-IN')}</span>
-                compared to nearest market (<em>${nearest.mandi.name}</em>, ${nearest.distanceKm.toFixed(1)} km) even after extra diesel freight!
+                compared to nearest market (${escapeHtml(nearest.mandi.name)}, ${nearest.distanceKm.toFixed(1)} km) after factoring in transport costs.
             </div>
         `;
     } else {
         farmerInsight.classList.add('hidden');
     }
 
-    // Populate Comparison Table using DocumentFragment for maximum 60fps rendering speed
-    const tableFrag = document.createDocumentFragment();
-    results.forEach(r => {
-        const isBest = r.rank === 1;
-        const row = document.createElement('tr');
-        if (isBest) row.classList.add('best-row');
-
-        const destName = r.routePath[r.routePath.length - 1];
-        const routeHtml = r.routePath.length <= 2 
-            ? `<span class="route-origin-pill">📍 Your Location</span> <span class="route-sep">→</span> <span class="route-dest-pill">${destName}</span>` 
-            : `<span class="route-origin-pill">📍 Your Location</span> <span class="route-sep">→</span> <span class="route-mid">...</span> <span class="route-sep">→</span> <span class="route-dest-pill">${destName}</span>`;
-
-        row.innerHTML = `
-            <td class="text-center font-bold">${isBest ? '<span style="color:var(--accent-primary);font-weight:800;">★ #1</span>' : '#' + r.rank}</td>
-            <td>
-                <strong>${r.mandi.name}</strong>
-                <div class="text-xs text-muted">${r.mandi.district}, ${r.mandi.state}</div>
-            </td>
-            <td>${r.distanceKm.toFixed(1)} km</td>
-            <td>₹${r.pricePerQtl.toFixed(2)}</td>
-            <td>₹${Math.round(r.grossRevenue).toLocaleString('en-IN')}</td>
-            <td>₹${Math.round(r.transportCost).toLocaleString('en-IN')}</td>
-            <td class="font-bold ${r.netProfit > 0 ? 'text-profit' : 'text-danger'}">
-                ₹${Math.round(r.netProfit).toLocaleString('en-IN')}
-            </td>
-            <td class="text-xs text-muted route-col" title="Route from Your Location (${originDisplay}): ${r.routePath.join(' → ')} (${r.distanceKm.toFixed(1)} km)">
-                ${routeHtml}
-            </td>
-            <td class="action-cell">
-                <button type="button" class="btn-table-action" title="View on GIS Map" onclick="event.stopPropagation(); connectBestToMap('${r.mandi.name}')">🗺️ Map</button>
-                <button type="button" class="btn-table-action primary" title="Optimize Truck for this Mandi" onclick="event.stopPropagation(); connectBestToKnapsack('${r.mandi.id}')">⚡ Truck</button>
-            </td>
-        `;
-        row.addEventListener('click', () => highlightPathOnMap(r.routePath, { shouldFitBounds: true }));
-        tableFrag.appendChild(row);
-    });
-    tableBody.innerHTML = '';
-    tableBody.appendChild(tableFrag);
-
-    // Populate Mobile Responsive Cards View using DocumentFragment
+    // Populate active view cleanly with Top-15 pagination (defer full 109 DOM nodes until expanded)
+    const displayResults = showAllMandis ? results : results.slice(0, INITIAL_MANDI_LIMIT);
+    const tableWrapper = document.getElementById('tableViewWrapper');
     const cardsWrapper = document.getElementById('cardsViewWrapper');
-    if (cardsWrapper) {
-        const cardsFrag = document.createDocumentFragment();
-        results.forEach(r => {
-            const isBest = r.rank === 1;
-            const card = document.createElement('div');
-            card.className = `mandi-mobile-card ${isBest ? 'best-card' : ''}`;
-            card.innerHTML = `
-                <div class="mandi-card-header">
-                    <div>
-                        <h4 class="mandi-card-title">${r.mandi.name}</h4>
-                        <span class="text-xs text-muted">${r.mandi.district}, ${r.mandi.state} • ${r.distanceKm.toFixed(1)} km</span>
-                    </div>
-                    <span class="mandi-card-rank ${isBest ? 'best-rank' : ''}">${isBest ? '★ #1 BEST' : '#' + r.rank}</span>
-                </div>
-                <div class="mandi-card-net">
-                    <span class="lbl">Estimated Net Profit:</span>
-                    <div class="val ${r.netProfit > 0 ? 'text-profit' : 'text-danger'}">₹${Math.round(r.netProfit).toLocaleString('en-IN')}</div>
-                </div>
-                <div class="mandi-card-stats">
-                    <div class="mandi-card-stat">
-                        <span class="lbl">Mandi Price</span>
-                        <span class="sub">₹${r.pricePerQtl.toFixed(2)}/qtl</span>
-                    </div>
-                    <div class="mandi-card-stat">
-                        <span class="lbl">Gross Revenue</span>
-                        <span class="sub">₹${Math.round(r.grossRevenue).toLocaleString('en-IN')}</span>
-                    </div>
-                    <div class="mandi-card-stat">
-                        <span class="lbl">Freight</span>
-                        <span class="sub">₹${Math.round(r.transportCost).toLocaleString('en-IN')}</span>
-                    </div>
-                </div>
-                <div class="mandi-card-route">
-                    <svg style="width:13px;height:13px;margin-right:4px;vertical-align:-2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
-                    <span class="route-origin-pill">📍 Your Location</span> <span class="route-sep">→</span> ${r.routePath.slice(1).join(' <span class="route-sep">→</span> ')}
-                </div>
-                <div class="mandi-card-actions">
-                    <button type="button" class="btn-table-action" onclick="event.stopPropagation(); connectBestToMap('${r.mandi.name}')">🗺️ Route on Map</button>
-                    <button type="button" class="btn-table-action primary" onclick="event.stopPropagation(); connectBestToKnapsack('${r.mandi.id}')">⚡ Optimize Truck</button>
-                </div>
-            `;
-            card.addEventListener('click', () => highlightPathOnMap(r.routePath, { shouldFitBounds: true }));
-            cardsFrag.appendChild(card);
-        });
+
+    if (cardsWrapper && !cardsWrapper.classList.contains('hidden')) {
         cardsWrapper.innerHTML = '';
-        cardsWrapper.appendChild(cardsFrag);
+        cardsWrapper.appendChild(createMobileCardsFragment(displayResults));
+        cardsRenderPending = false;
+    } else {
+        cardsRenderPending = true;
     }
+
+    if (!tableWrapper || !tableWrapper.classList.contains('hidden')) {
+        tableBody.innerHTML = '';
+        tableBody.appendChild(createComparisonTableFragment(displayResults, originDisplay));
+        tableRenderPending = false;
+    } else {
+        tableRenderPending = true;
+    }
+
+    updateResultsPaginationUI(results.length, displayResults.length);
 
     // Update Benchmark Card
     document.getElementById('benchAlgoName').textContent = algo === "MERGE" ? "Highest Profit First (Balanced Mode)" : "Highest Profit First (Fast Mode)";
@@ -1914,9 +2283,24 @@ const TILE_PROVIDERS = {
     }
 };
 
+function ensureMapInitialized() {
+    if (leafletMap || mapInitStarted) return;
+    mapInitStarted = true;
+    if (mapInitObserver) {
+        mapInitObserver.disconnect();
+        mapInitObserver = null;
+    }
+    initLeafletMap();
+}
+
 function initLeafletMap() {
     const mapEl = document.getElementById('indiaLeafletMap');
     if (!mapEl || leafletMap) return;
+
+    if (typeof L === 'undefined') {
+        mapEl.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);font-size:var(--text-sm);">Interactive GIS map tiles require network access to load Leaflet. Profit ranking, highway shortest-path distances, and truck payload optimization remain fully operational.</div>';
+        return;
+    }
 
     // Center on India [21.5, 78.5], initial zoom 5
     leafletMap = L.map('indiaLeafletMap', {
@@ -1928,13 +2312,24 @@ function initLeafletMap() {
         attributionControl: true
     });
 
-    // Default base layer: OpenStreetMap Humanitarian (HOT)
-    currentTileLayer = L.tileLayer(TILE_PROVIDERS.voyager.url, {
-        attribution: TILE_PROVIDERS.voyager.attribution,
-        maxZoom: TILE_PROVIDERS.voyager.maxZoom,
-        subdomains: TILE_PROVIDERS.voyager.subdomains
+    const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'dark';
+    const initialTileKey = isDarkTheme ? 'dark' : 'voyager';
+    const initialProvider = TILE_PROVIDERS[initialTileKey];
+    currentTileKey = initialTileKey;
+
+    currentTileLayer = L.tileLayer(initialProvider.url, {
+        attribution: initialProvider.attribution,
+        maxZoom: initialProvider.maxZoom || 19,
+        subdomains: initialProvider.subdomains || 'abc'
     }).addTo(leafletMap);
     currentTileLayer.bringToBack();
+
+    const btnVoyagerInit = document.getElementById('btnLayerVoyager');
+    const btnDarkInit = document.getElementById('btnLayerDark');
+    const btnSatelliteInit = document.getElementById('btnLayerSatellite');
+    if (btnVoyagerInit) btnVoyagerInit.classList.toggle('active', initialTileKey === 'voyager');
+    if (btnDarkInit) btnDarkInit.classList.toggle('active', initialTileKey === 'dark');
+    if (btnSatelliteInit) btnSatelliteInit.classList.toggle('active', initialTileKey === 'satellite');
 
     highwayLayerGroup = L.layerGroup().addTo(leafletMap);
     markersLayerGroup = L.layerGroup().addTo(leafletMap);
@@ -1944,6 +2339,20 @@ function initLeafletMap() {
     renderMapMarkers();
     initMapMandiSearch();
 
+    // Delegated popup button clicks (avoids inline HTML event string interpolation)
+    leafletMap.on('popupopen', (e) => {
+        const popupEl = e.popup ? e.popup.getElement() : null;
+        if (!popupEl) return;
+        const targetBtn = popupEl.querySelector('[data-popup-action="select-mandi"]');
+        if (targetBtn) {
+            targetBtn.addEventListener('click', () => selectDestinationMandi(targetBtn.getAttribute('data-mandi-name')));
+        }
+        const villageBtn = popupEl.querySelector('[data-popup-action="select-village"]');
+        if (villageBtn) {
+            villageBtn.addEventListener('click', () => selectOriginVillage(villageBtn.getAttribute('data-village-name')));
+        }
+    });
+
     // Map click handler for picking farm location on map
     leafletMap.on('click', (e) => {
         if (!isMapPickingMode) return;
@@ -1952,8 +2361,12 @@ function initLeafletMap() {
         const placeName = nearest ? `near ${nearest.name} (${nearest.state || ''})` : `Farm (${lat.toFixed(2)}°, ${lng.toFixed(2)}°)`;
         setUserLocation(lat, lng, `📍 Your Location (${placeName})`, 'map');
         endMapPickMode();
-        showToast(`Farm origin set to ${placeName}! Mandi routes updated.`, 'success');
+        showToast(`Farm origin set to ${placeName}. Mandi routes updated.`, 'success');
     });
+
+    if (lastRankedResults && lastRankedResults.length > 0) {
+        highlightPathOnMap(lastRankedResults[0].routePath, { shouldFitBounds: false });
+    }
 
     // Invalidate size after layout settles
     setTimeout(() => {
@@ -1962,6 +2375,7 @@ function initLeafletMap() {
 }
 
 function switchMapLayer(key) {
+    ensureMapInitialized();
     const targetKey = (key === 'streets') ? 'voyager' : key;
     if (!leafletMap || !TILE_PROVIDERS[targetKey] || currentTileKey === targetKey) return;
 
@@ -1992,6 +2406,7 @@ function switchMapLayer(key) {
 }
 
 function focusMapView(mode) {
+    ensureMapInitialized();
     if (!leafletMap) return;
 
     document.querySelectorAll('.map-toggle-btn').forEach(b => b.classList.remove('active'));
@@ -2074,9 +2489,29 @@ function getMandiCropTrend(mandiName, cropKey) {
 
 let liveFeedIntervalId = null;
 
+function toggleTickerPause() {
+    const track = document.getElementById('tickerTrack');
+    const btn = document.getElementById('tickerPauseBtn');
+    if (!track || !btn) return;
+
+    const isPaused = track.classList.toggle('ticker-paused');
+    btn.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
+    btn.setAttribute('aria-label', isPaused ? 'Resume ticker animation' : 'Pause ticker animation');
+    btn.setAttribute('title', isPaused ? 'Resume ticker animation' : 'Pause ticker animation');
+    btn.innerHTML = isPaused
+        ? '<svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>'
+        : '<svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
+}
+
 function initLiveMarketFeed() {
     // Generate initial live ticker track
     updateLiveTickerUI();
+
+    const pauseBtn = document.getElementById('tickerPauseBtn');
+    if (pauseBtn && !pauseBtn._listenerBound) {
+        pauseBtn.addEventListener('click', toggleTickerPause);
+        pauseBtn._listenerBound = true;
+    }
 
     // Set recurring timer to simulate live APMC auction bidding ticks every 3.5 seconds
     if (liveFeedIntervalId) clearInterval(liveFeedIntervalId);
@@ -2084,6 +2519,11 @@ function initLiveMarketFeed() {
 }
 
 function simulateLivePriceTicks() {
+    const track = document.getElementById('tickerTrack');
+    if (track && track.classList.contains('ticker-paused')) {
+        return;
+    }
+
     const mandiKeys = Object.keys(MANDIS);
     if (!mandiKeys.length) return;
 
@@ -2099,16 +2539,15 @@ function simulateLivePriceTicks() {
         const mandi = MANDIS[mId];
         if (!mandi || !mandi.prices) continue;
 
-        // Choose 1 or 2 crops for this mandi
         const cKey = cropKeys[Math.floor(Math.random() * cropKeys.length)];
         const currentPrice = mandi.prices[cKey] || (CROPS[cKey] ? CROPS[cKey].basePrice : 2000);
         const base = CROPS[cKey] ? CROPS[cKey].basePrice : 2000;
 
-        // Realistic APMC auction tick between -₹25 and +₹30 (in multiples of 5)
+        // Simulated APMC price tick between -₹25 and +₹30 (in multiples of 5)
         const possibleDeltas = [-25, -20, -15, -10, -5, 5, 10, 15, 20, 25, 30];
         let delta = possibleDeltas[Math.floor(Math.random() * possibleDeltas.length)];
 
-        // Prevent prices from diverging excessively from economic baseline (±25%)
+        // Prevent simulated prices from diverging excessively from baseline
         if (currentPrice + delta < base * 0.75) delta = Math.abs(delta);
         if (currentPrice + delta > base * 1.35) delta = -Math.abs(delta);
 
@@ -2120,26 +2559,108 @@ function simulateLivePriceTicks() {
         const trendText = delta > 0 ? `▲+₹${delta}` : delta < 0 ? `▼-₹${Math.abs(delta)}` : '●';
 
         livePriceTrends.set(trendKey, { delta, trendClass, trendText });
-        updatedItems.push({ mandiName: mandi.name, cropKey: cKey, price: newPrice, delta, trendClass, trendText });
+        updatedItems.push({ mandiId: mId, mandiName: mandi.name, cropKey: cKey, price: newPrice, delta, trendClass, trendText });
     }
 
     // 1. Dynamically update open Leaflet map popup if open
     updateActiveMapPopupPrices();
 
-    // 2. Update live ticker track in header
+    // 2. Update ticker track in header
     updateLiveTickerUI(updatedItems);
 
-    // 3. Keep profit calculation results synchronized silently
-    if (typeof calculateNetProfits === 'function') {
-        calculateNetProfits({ isInitial: true });
-    }
+    // 3. Update only changed price/profit cells in place (no full table rebuild or re-sort)
+    updateChangedResultsInPlace(updatedItems);
 
-    // 4. Update sync timestamp
-    const now = new Date();
-    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    // 4. Maintain localized demo sync label
     const lastUpdateEl = document.getElementById('tickerLastUpdate');
     if (lastUpdateEl) {
-        lastUpdateEl.textContent = `Sync: ${timeStr}`;
+        lastUpdateEl.textContent = t('tickerSync');
+    }
+}
+
+function updateChangedResultsInPlace(updatedItems) {
+    if (!lastRankedResults || !lastRankedResults.length || !updatedItems.length) return;
+    const activeCropId = document.getElementById('cropSelect') ? document.getElementById('cropSelect').value : null;
+    if (!activeCropId) return;
+
+    const relevantUpdates = updatedItems.filter(u => u.cropKey === activeCropId);
+    if (!relevantUpdates.length) return;
+
+    for (const upd of relevantUpdates) {
+        const resultObj = lastRankedResults.find(r => r.mandi.id === upd.mandiId);
+        if (!resultObj) continue;
+
+        resultObj.pricePerQtl = upd.price;
+        resultObj.grossRevenue = Math.round(upd.price * resultObj.quantity);
+        resultObj.cessAmount = Math.round(resultObj.grossRevenue * resultObj.mandi.cess);
+
+        if (resultObj.crop.category === 'PERISHABLE') {
+            const transitHours = resultObj.distanceKm / 40.0;
+            const lossPct = Math.min(0.25, transitHours * resultObj.crop.spoilageRatePerHour);
+            resultObj.transitLoss = Math.round(resultObj.grossRevenue * lossPct);
+            resultObj.bagPackingCost = 0;
+        }
+        resultObj.handlingDeduction = resultObj.transitLoss + resultObj.bagPackingCost;
+        resultObj.netProfit = resultObj.grossRevenue - resultObj.transportCost - resultObj.cessAmount - resultObj.handlingDeduction;
+
+        const row = document.querySelector(`#mandiTableBody tr[data-mandi-id="${upd.mandiId}"]`);
+        if (row) {
+            const pEl = row.querySelector('[data-field="price"]');
+            const gEl = row.querySelector('[data-field="gross"]');
+            const cEl = row.querySelector('[data-field="cess"]');
+            const hEl = row.querySelector('[data-field="handling"]');
+            const nEl = row.querySelector('[data-field="net"]');
+            if (pEl) pEl.textContent = `₹${resultObj.pricePerQtl.toFixed(2)}`;
+            if (gEl) gEl.textContent = `₹${resultObj.grossRevenue.toLocaleString('en-IN')}`;
+            if (cEl && cEl.firstChild) cEl.firstChild.textContent = `-₹${resultObj.cessAmount.toLocaleString('en-IN')}`;
+            if (hEl && hEl.firstChild) hEl.firstChild.textContent = `-₹${resultObj.handlingDeduction.toLocaleString('en-IN')}`;
+            if (nEl) {
+                nEl.textContent = `₹${resultObj.netProfit.toLocaleString('en-IN')}`;
+                nEl.className = `font-bold ${resultObj.netProfit > 0 ? 'text-profit' : 'text-danger'}`;
+            }
+        }
+
+        const card = document.querySelector(`#cardsViewWrapper .mandi-mobile-card[data-mandi-id="${upd.mandiId}"]`);
+        if (card) {
+            const realiz = resultObj.grossRevenue > 0 ? ((resultObj.netProfit / resultObj.grossRevenue) * 100).toFixed(1) : '0.0';
+            const pEl = card.querySelector('[data-field="price"]');
+            const gEl = card.querySelector('[data-field="gross"]');
+            const cEl = card.querySelector('[data-field="cess"]');
+            const hEl = card.querySelector('[data-field="handling"]');
+            const rEl = card.querySelector('[data-field="realization"]');
+            const nEl = card.querySelector('[data-field="net"]');
+            if (pEl) pEl.textContent = `₹${resultObj.pricePerQtl.toFixed(2)}/qtl`;
+            if (gEl) gEl.textContent = `₹${resultObj.grossRevenue.toLocaleString('en-IN')}`;
+            if (cEl) cEl.textContent = `-₹${resultObj.cessAmount.toLocaleString('en-IN')}`;
+            if (hEl) hEl.textContent = `-₹${resultObj.handlingDeduction.toLocaleString('en-IN')}`;
+            if (rEl) rEl.textContent = `${realiz}%`;
+            if (nEl) {
+                nEl.textContent = `₹${resultObj.netProfit.toLocaleString('en-IN')}`;
+                nEl.className = `val ${resultObj.netProfit > 0 ? 'text-profit' : 'text-danger'}`;
+            }
+        }
+
+        const bestStats = document.querySelector(`#bestMandiHero .best-stats[data-best-mandi-id="${upd.mandiId}"]`);
+        if (bestStats) {
+            const realiz = resultObj.grossRevenue > 0 ? ((resultObj.netProfit / resultObj.grossRevenue) * 100).toFixed(1) : '0.0';
+            const handlingLabel = resultObj.crop.category === 'GRAIN' ? 'Bagging Cost' : 'Spoilage Loss';
+            const mapFields = {
+                net: `₹${resultObj.netProfit.toLocaleString('en-IN')}`,
+                realization: `${realiz}% Realization`,
+                price: `₹${resultObj.pricePerQtl.toFixed(2)} / qtl`,
+                gross: `₹${resultObj.grossRevenue.toLocaleString('en-IN')}`,
+                cess: `-₹${resultObj.cessAmount.toLocaleString('en-IN')}`,
+                handling: `-₹${resultObj.handlingDeduction.toLocaleString('en-IN')}`
+            };
+            for (const [fKey, val] of Object.entries(mapFields)) {
+                const el = bestStats.querySelector(`[data-best-field="${fKey}"]`);
+                if (el) el.textContent = val;
+            }
+            const formulaEl = bestStats.querySelector('[data-best-field="formula"]');
+            if (formulaEl) {
+                formulaEl.innerHTML = `Gross ₹${resultObj.grossRevenue.toLocaleString('en-IN')} − Freight ₹${resultObj.transportCost.toLocaleString('en-IN')} − Cess ₹${resultObj.cessAmount.toLocaleString('en-IN')} − ${handlingLabel} ₹${resultObj.handlingDeduction.toLocaleString('en-IN')} = <strong>₹${resultObj.netProfit.toLocaleString('en-IN')}</strong>`;
+            }
+        }
     }
 }
 
@@ -2219,10 +2740,10 @@ function updateLiveTickerUI(recentlyUpdated = []) {
         const isJustTicked = recentlySet.has(`${m.name}_${cKey}`);
 
         singleItemsHtml += `
-            <div class="ticker-item ${isJustTicked ? 'ticking' : ''}" onclick="focusMandiOnMap('${m.name}')" title="Click to focus ${m.name} on GIS Map">
+            <div class="ticker-item ${isJustTicked ? 'ticking' : ''}" data-focus-mandi="${escapeHtml(m.name)}" title="Click to focus ${escapeHtml(m.name)} on GIS Map">
                 <span class="ticker-crop-ico">${c ? c.icon : '🌱'}</span>
-                <span class="ticker-crop-lbl">${cName}</span>
-                <span class="ticker-mandi">(${m.district}, ${m.state})</span>
+                <span class="ticker-crop-lbl">${escapeHtml(cName)}</span>
+                <span class="ticker-mandi">(${escapeHtml(m.district)}, ${escapeHtml(m.state)})</span>
                 <span class="ticker-rate">₹${price.toLocaleString('en-IN')}/qtl</span>
                 <span class="ticker-trend ${trend.trendClass}">${trend.trendText}</span>
             </div>
@@ -2290,12 +2811,12 @@ function getMandiPopupContent(m) {
                     </span>
                     <span class="popup-state-pill">${m.state}</span>
                 </div>
-                <h4 class="popup-title">${m.name}</h4>
+                <h3 class="popup-title">${escapeHtml(m.name)}</h3>
                 <p class="popup-location">
-                    <span>📌 ${m.district}, ${m.state}</span>
+                    <span>📌 ${escapeHtml(m.district)}, ${escapeHtml(m.state)}</span>
                     <span class="geo-coords">(${coordStr})</span>
                 </p>
-                <p class="popup-tagline">"${m.tagline}"</p>
+                <p class="popup-tagline">"${escapeHtml(m.tagline)}"</p>
             </div>
 
             <div class="popup-metrics-grid">
@@ -2313,8 +2834,8 @@ function getMandiPopupContent(m) {
 
             <div class="popup-prices-wrap">
                 <div class="popup-section-header">
-                    <span class="popup-section-label">Live Commodity Auction Rates</span>
-                    <span class="popup-live-pill"><span class="live-dot"></span> LIVE</span>
+                    <span class="popup-section-label">${t('popupAuctionRates')}</span>
+                    <span class="popup-live-pill"><span class="live-dot"></span> ${t('tickerBadge')}</span>
                 </div>
                 <div class="popup-price-list">
                     ${priceItemsHtml}
@@ -2322,8 +2843,8 @@ function getMandiPopupContent(m) {
             </div>
 
             <div class="popup-actions">
-                <button type="button" class="popup-action-btn primary" onclick="selectDestinationMandi('${m.name}')">
-                    🎯 Select as Target Mandi & Trace Route
+                <button type="button" class="popup-action-btn primary" data-popup-action="select-mandi" data-mandi-name="${escapeHtml(m.name)}">
+                    🎯 Select as Target Mandi &amp; Trace Route
                 </button>
             </div>
         </div>
@@ -2353,7 +2874,7 @@ function getVillagePopupContent(v) {
             nearestMandiInfo = `
                 <div class="popup-info-pill village-feeder">
                     <span class="pill-icon">🚚</span>
-                    <span>Primary Feeder Mandi: <strong>${nearest}</strong> (${minDist.toFixed(0)} km)</span>
+                    <span>Primary Feeder Mandi: <strong>${escapeHtml(nearest)}</strong> (${minDist.toFixed(0)} km)</span>
                 </div>
             `;
         }
@@ -2364,24 +2885,24 @@ function getVillagePopupContent(v) {
             <div class="popup-header is-village">
                 <div class="popup-badge-row">
                     <span class="popup-tag tag-village">🏡 Farmer Origin Village</span>
-                    <span class="popup-state-pill">${v.state}</span>
+                    <span class="popup-state-pill">${escapeHtml(v.state)}</span>
                 </div>
-                <h4 class="popup-title">${v.name}</h4>
+                <h3 class="popup-title">${escapeHtml(v.name)}</h3>
                 <p class="popup-location">
-                    <span>🌾 ${v.district} District, ${v.state}</span>
+                    <span>🌾 ${escapeHtml(v.district)} District, ${escapeHtml(v.state)}</span>
                     <span class="geo-coords">(${coordStr})</span>
                 </p>
             </div>
 
             <div class="popup-village-desc">
                 <div class="popup-section-label">Agricultural Area Profile</div>
-                <p class="village-profile-text">${profile}</p>
+                <p class="village-profile-text">${escapeHtml(profile)}</p>
             </div>
 
             ${nearestMandiInfo}
 
             <div class="popup-actions">
-                <button type="button" class="popup-action-btn success" onclick="selectOriginVillage('${v.name}')">
+                <button type="button" class="popup-action-btn success" data-popup-action="select-village" data-village-name="${escapeHtml(v.name)}">
                     📍 Set as My Source Village
                 </button>
             </div>
@@ -2397,8 +2918,9 @@ function renderMapMarkers() {
     // 1. APMC Wholesale Mandis - Minimalist solid dot pins (Zero glow)
     for (const [mId, m] of Object.entries(MANDIS)) {
         const isNational = Boolean(m.isNationalHub);
+        const markerLabel = `${m.name}, ${m.district}, ${m.state} APMC Mandi`;
         const iconHtml = `
-            <div class="kisan-custom-marker mandi-marker ${isNational ? 'national-hub' : ''}" id="marker-${safeId(m.name)}" title="${m.name}">
+            <div class="kisan-custom-marker mandi-marker ${isNational ? 'national-hub' : ''}" id="marker-${safeId(m.name)}">
                 <div class="marker-pin-dot">
                     <span class="marker-inner-core"></span>
                 </div>
@@ -2413,10 +2935,14 @@ function renderMapMarkers() {
             popupAnchor: [0, -14]
         });
 
-        const marker = L.marker([m.lat, m.lng], { icon: customIcon });
+        const marker = L.marker([m.lat, m.lng], {
+            icon: customIcon,
+            title: markerLabel,
+            alt: markerLabel
+        });
 
         // Sleek minimalist hover tooltip
-        marker.bindTooltip(`${isNational ? '⭐ ' : '🏛️ '}${m.name} (${m.district}, ${m.state})`, {
+        marker.bindTooltip(`${isNational ? '⭐ ' : '🏛️ '}${escapeHtml(m.name)} (${escapeHtml(m.district)}, ${escapeHtml(m.state)})`, {
             direction: 'top',
             offset: [0, -10],
             className: 'minimal-map-tooltip'
@@ -2424,18 +2950,24 @@ function renderMapMarkers() {
 
         // Dynamic popup generator function on click
         marker.bindPopup(() => getMandiPopupContent(m), {
-            maxWidth: 420,
-            minWidth: 380,
+            maxWidth: 380,
+            minWidth: 260,
             className: 'kisan-gis-popup'
         });
         markersLayerGroup.addLayer(marker);
+        const mEl = marker.getElement();
+        if (mEl) {
+            mEl.setAttribute('aria-label', markerLabel);
+            mEl.setAttribute('title', markerLabel);
+        }
         mapMarkerElements.set(m.name, marker);
     }
 
-    // 2. Rural Farmer Villages - Minimalist sapphire micro-dot pins
+    // 2. Rural Farmer Villages - Minimalist sapphire micro-dot pins inside 24x24 accessible hit target
     for (const v of VILLAGES) {
+        const villageLabel = `${v.name}, ${v.district}, ${v.state} Origin Village`;
         const iconHtml = `
-            <div class="kisan-custom-marker village-marker" id="marker-${safeId(v.name)}" title="${v.name}">
+            <div class="kisan-custom-marker village-marker" id="marker-${safeId(v.name)}">
                 <div class="marker-pin-dot">
                     <span class="marker-inner-core"></span>
                 </div>
@@ -2445,15 +2977,19 @@ function renderMapMarkers() {
         const customIcon = L.divIcon({
             html: iconHtml,
             className: 'minimal-marker-wrapper',
-            iconSize: [20, 20],
-            iconAnchor: [10, 10],
-            popupAnchor: [0, -12]
+            iconSize: [24, 24],
+            iconAnchor: [12, 12],
+            popupAnchor: [0, -14]
         });
 
-        const marker = L.marker([v.lat, v.lng], { icon: customIcon });
+        const marker = L.marker([v.lat, v.lng], {
+            icon: customIcon,
+            title: villageLabel,
+            alt: villageLabel
+        });
 
         // Sleek hover tooltip showing village and district/state
-        marker.bindTooltip(`🏡 ${v.name} (${v.district}, ${v.state})`, {
+        marker.bindTooltip(`🏡 ${escapeHtml(v.name)} (${escapeHtml(v.district)}, ${escapeHtml(v.state)})`, {
             direction: 'top',
             offset: [0, -8],
             className: 'minimal-map-tooltip'
@@ -2461,11 +2997,16 @@ function renderMapMarkers() {
 
         // Dynamic popup generator function on click
         marker.bindPopup(() => getVillagePopupContent(v), {
-            maxWidth: 400,
-            minWidth: 350,
+            maxWidth: 360,
+            minWidth: 260,
             className: 'kisan-gis-popup'
         });
         markersLayerGroup.addLayer(marker);
+        const vEl = marker.getElement();
+        if (vEl) {
+            vEl.setAttribute('aria-label', villageLabel);
+            vEl.setAttribute('title', villageLabel);
+        }
         mapMarkerElements.set(v.name, marker);
     }
 
@@ -2478,19 +3019,31 @@ function renderMapMarkers() {
 function selectOriginVillage(villageName) {
     const v = VILLAGES.find(item => item.name === villageName);
     if (v) {
-        setUserLocation(v.lat, v.lng, `${v.name} (${v.district}, ${v.state})`, 'village');
+        setUserLocation(v.lat, v.lng, `${v.name} (${v.district}, ${v.state})`, 'village', { exactNodeName: v.name });
     } else {
         const villageSelect = document.getElementById('villageSelect');
         if (villageSelect) {
             villageSelect.value = villageName;
-            calculateNetProfits({ isUserAction: true });
         }
+        const coords = getNodeCoords(villageName);
+        if (coords) {
+            currentUserLocation = {
+                nodeName: villageName,
+                displayName: villageName,
+                lat: coords.lat,
+                lng: coords.lng,
+                source: 'village'
+            };
+        }
+        const manualInput = document.getElementById('manualLocationInput');
+        if (manualInput) manualInput.value = villageName;
         const originDisp = document.getElementById('mapOriginDisplay');
         if (originDisp) {
-            originDisp.innerHTML = `Origin: <strong>${villageName}</strong>`;
+            originDisp.innerHTML = `Origin: <strong>${escapeHtml(villageName)}</strong>`;
         }
+        calculateNetProfits({ isUserAction: true });
     }
-    showToast(`Origin set to ${villageName}!`, 'info');
+    showToast(`Origin set to ${villageName}.`, 'info');
     if (leafletMap) leafletMap.closePopup();
 }
 
@@ -2514,7 +3067,7 @@ function selectDestinationMandi(mandiName) {
     }
     const destDisp = document.getElementById('mapDestDisplay');
     if (destDisp) {
-        destDisp.innerHTML = `Target Mandi: <strong>${mandiName}</strong>`;
+        destDisp.innerHTML = `Target Mandi: <strong>${escapeHtml(mandiName)}</strong>`;
     }
     if (leafletMap) leafletMap.closePopup();
 }
@@ -2694,9 +3247,10 @@ function highlightPathOnMap(pathNodes, { shouldFitBounds = false } = {}) {
     const metaDisp = document.getElementById('mapRouteMetaDisplay');
 
     const originDispName = getOriginDisplayName(originName);
-    if (originDisp) originDisp.innerHTML = `Origin: <strong>${originDispName}</strong>`;
-    if (destDisp) destDisp.innerHTML = `Target Mandi: <strong>${destName}</strong>`;
-    if (metaDisp) metaDisp.innerHTML = `Shortest Route: <strong>${totalDistKm.toFixed(1)} km</strong> (📍 Your Location → ${pathNodes.slice(1).join(' → ')})`;
+    const escapedPathTail = pathNodes.slice(1).map(escapeHtml).join(' → ');
+    if (originDisp) originDisp.innerHTML = `Origin: <strong>${escapeHtml(originDispName)}</strong>`;
+    if (destDisp) destDisp.innerHTML = `Target Mandi: <strong>${escapeHtml(destName)}</strong>`;
+    if (metaDisp) metaDisp.innerHTML = `Shortest Route: <strong>${totalDistKm.toFixed(1)} km</strong> (📍 Your Location → ${escapedPathTail})`;
 
     // ONLY zoom/fit bounds if explicitly requested by farmer user action (e.g. clicking 'Fit Route' or selecting a specific mandi)
     // NEVER zoom automatically during background updates, pan/zoom exploration, or silent live ticks!
@@ -2712,41 +3266,62 @@ function highlightPathOnMap(pathNodes, { shouldFitBounds = false } = {}) {
 // 9. KNAPSACK TRUCK LOAD CONTROLLER
 // ==========================================
 
-let SAMPLE_LOTS = [
-    { id: "LOT-01", crop: "Grade-A Red Onion", cropKey: "ONION", weight: 20, profit: 36000, target: "Azadpur APMC (Delhi)" },
-    { id: "LOT-02", crop: "Yellow Oilseed Soybean", cropKey: "SOYBEAN", weight: 30, profit: 72000, target: "Azadpur APMC (Delhi)" },
-    { id: "LOT-03", crop: "Hybrid Table Tomato", cropKey: "TOMATO", weight: 15, profit: 22500, target: "Azadpur APMC (Delhi)" },
-    { id: "LOT-04", crop: "Sharbati Golden Wheat", cropKey: "WHEAT", weight: 40, profit: 58000, target: "Azadpur APMC (Delhi)" },
-    { id: "LOT-05", crop: "Long Staple Cotton", cropKey: "COTTON", weight: 25, profit: 95000, target: "Azadpur APMC (Delhi)" },
-    { id: "LOT-06", crop: "Jyoti Cold-Store Potato", cropKey: "POTATO", weight: 18, profit: 21000, target: "Azadpur APMC (Delhi)" }
+const BASE_SAMPLE_LOTS = [
+    { id: "LOT-01", crop: "Grade-A Red Onion", cropKey: "ONION", weight: 20 },
+    { id: "LOT-02", crop: "Yellow Oilseed Soybean", cropKey: "SOYBEAN", weight: 30 },
+    { id: "LOT-03", crop: "Hybrid Table Tomato", cropKey: "TOMATO", weight: 15 },
+    { id: "LOT-04", crop: "Sharbati Golden Wheat", cropKey: "WHEAT", weight: 40 },
+    { id: "LOT-05", crop: "Long Staple Cotton", cropKey: "COTTON", weight: 25 },
+    { id: "LOT-06", crop: "Jyoti Cold-Store Potato", cropKey: "POTATO", weight: 18 }
 ];
 
+let SAMPLE_LOTS = [];
 let activeKnapsackMandiId = "MND_DEL";
 
-function connectBestToKnapsack(mandiId) {
-    const mandi = MANDIS[mandiId] || Object.values(MANDIS).find(m => m.name === mandiId || m.id === mandiId);
-    if (!mandi) return;
+function getKnapsackOriginDistance(mandiName) {
+    const villageSelect = document.getElementById('villageSelect');
+    const village = (villageSelect && villageSelect.value) ? villageSelect.value : 'Junnar';
+    let paths;
+    if (dijkstraCache && dijkstraCache.has(village)) {
+        paths = dijkstraCache.get(village);
+    } else if (roadGraph) {
+        paths = roadGraph.computeShortestPaths(village);
+        if (dijkstraCache) dijkstraCache.set(village, paths);
+    }
+    if (paths && paths[mandiName]) {
+        return paths[mandiName].distance;
+    }
+    return 0;
+}
 
-    activeKnapsackMandiId = mandi.id;
+function syncKnapsackWithActiveState() {
+    const mandi = MANDIS[activeKnapsackMandiId] || MANDIS.MND_DEL || Object.values(MANDIS)[0];
+    if (!mandi) return;
 
     const knapTargetName = document.getElementById('knapTargetMandiName');
     const knapTargetDist = document.getElementById('knapTargetMandiDist');
     const knapSelect = document.getElementById('knapMandiSelect');
 
     if (knapTargetName) knapTargetName.textContent = mandi.name;
-    if (knapSelect) knapSelect.value = mandi.id;
+    if (knapSelect && knapSelect.value !== mandi.id) knapSelect.value = mandi.id;
 
-    // Calculate distance from currently selected origin village
-    const village = document.getElementById('villageSelect') ? document.getElementById('villageSelect').value : "Junnar";
-    if (dijkstraCache && dijkstraCache.has(village)) {
-        const paths = dijkstraCache.get(village);
-        if (paths && paths[mandi.name] && knapTargetDist) {
-            knapTargetDist.textContent = `${paths[mandi.name].distance.toFixed(0)} km`;
-        }
+    const distanceKm = getKnapsackOriginDistance(mandi.name);
+    if (knapTargetDist) {
+        knapTargetDist.textContent = distanceKm > 0
+            ? `${Math.round(distanceKm).toLocaleString('en-IN')} km`
+            : 'N/A';
     }
 
-    refreshKnapsackLotsForMandi(mandi);
-    runKnapsackOptimization();
+    refreshKnapsackLotsForMandi(mandi, distanceKm);
+    runKnapsackOptimization({ silentWarning: true });
+}
+
+function connectBestToKnapsack(mandiId) {
+    const mandi = MANDIS[mandiId] || Object.values(MANDIS).find(m => m.name === mandiId || m.id === mandiId);
+    if (!mandi) return;
+
+    activeKnapsackMandiId = mandi.id;
+    syncKnapsackWithActiveState();
 
     const knapSection = document.getElementById('knapsackSection');
     if (knapSection) {
@@ -2766,21 +3341,50 @@ function onKnapsackMandiChange(mandiId) {
     connectBestToKnapsack(mandiId);
 }
 
-function refreshKnapsackLotsForMandi(mandi) {
-    SAMPLE_LOTS = [
-        { id: "LOT-01", crop: "Grade-A Red Onion", cropKey: "ONION", weight: 20, profit: Math.round(20 * (mandi.prices.ONION || 2800) * 0.42), target: mandi.name },
-        { id: "LOT-02", crop: "Yellow Oilseed Soybean", cropKey: "SOYBEAN", weight: 30, profit: Math.round(30 * (mandi.prices.SOYBEAN || 4900) * 0.40), target: mandi.name },
-        { id: "LOT-03", crop: "Hybrid Table Tomato", cropKey: "TOMATO", weight: 15, profit: Math.round(15 * (mandi.prices.TOMATO || 2200) * 0.45), target: mandi.name },
-        { id: "LOT-04", crop: "Sharbati Golden Wheat", cropKey: "WHEAT", weight: 40, profit: Math.round(40 * (mandi.prices.WHEAT || 2500) * 0.38), target: mandi.name },
-        { id: "LOT-05", crop: "Long Staple Cotton", cropKey: "COTTON", weight: 25, profit: Math.round(25 * (mandi.prices.COTTON || 7200) * 0.39), target: mandi.name },
-        { id: "LOT-06", crop: "Jyoti Cold-Store Potato", cropKey: "POTATO", weight: 18, profit: Math.round(18 * (mandi.prices.POTATO || 1800) * 0.44), target: mandi.name }
-    ];
+function refreshKnapsackLotsForMandi(mandi, knownDistanceKm = null) {
+    const distanceKm = knownDistanceKm !== null ? knownDistanceKm : getKnapsackOriginDistance(mandi.name);
+    const vehicleSelect = document.getElementById('vehicleSelect');
+    const vehicle = (vehicleSelect && VEHICLES[vehicleSelect.value]) ? VEHICLES[vehicleSelect.value] : VEHICLES.TRACTOR;
+
+    SAMPLE_LOTS = BASE_SAMPLE_LOTS.map(lot => {
+        const crop = CROPS[lot.cropKey];
+        const pricePerQtl = (mandi.prices && mandi.prices[lot.cropKey]) || (crop ? crop.basePrice : 2500);
+        const gross = Math.round(pricePerQtl * lot.weight);
+        const freight = Math.round(distanceKm * vehicle.ratePerKmQtl * lot.weight);
+        const cess = Math.round(gross * (mandi.cess || 0));
+
+        let spoilage = 0;
+        let bagging = 0;
+        if (crop && crop.category === 'PERISHABLE') {
+            const transitHours = distanceKm / 40.0;
+            const lossPct = Math.min(0.25, transitHours * crop.spoilageRatePerHour);
+            spoilage = Math.round(gross * lossPct);
+        } else if (crop && crop.category === 'GRAIN' && crop.bagCost) {
+            bagging = Math.round(crop.bagCost * lot.weight);
+        }
+
+        const netProfit = gross - freight - cess - spoilage - bagging;
+        return {
+            id: lot.id,
+            crop: lot.crop,
+            cropKey: lot.cropKey,
+            weight: lot.weight,
+            gross,
+            freight,
+            cess,
+            handling: spoilage + bagging,
+            profit: netProfit,
+            target: mandi.name,
+            distanceKm
+        };
+    });
 }
 
 function connectBestToMap(mandiName) {
-    const mapSection = document.getElementById('mapSection');
+    ensureMapInitialized();
+    const mapSection = document.getElementById('graphVisualizerSection');
     if (mapSection) {
-        mapSection.scrollIntoView({ behavior: 'smooth' });
+        mapSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     if (lastRankedResults && lastRankedResults.length > 0) {
@@ -2791,17 +3395,20 @@ function connectBestToMap(mandiName) {
     }
 
     setTimeout(() => {
+        if (leafletMap) leafletMap.invalidateSize();
         focusMandiOnMap(mandiName);
     }, 450);
 }
 
 function focusMandiOnMap(mandiName) {
-    const mapSection = document.getElementById('mapSection');
+    ensureMapInitialized();
+    const mapSection = document.getElementById('graphVisualizerSection');
     if (mapSection) {
-        mapSection.scrollIntoView({ behavior: 'smooth' });
+        mapSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     setTimeout(() => {
+        if (leafletMap) leafletMap.invalidateSize();
         const marker = mapMarkerElements.get(mandiName);
         if (marker && leafletMap) {
             leafletMap.flyTo(marker.getLatLng(), 8, { duration: 1.0 });
@@ -2813,12 +3420,16 @@ function focusMandiOnMap(mandiName) {
 }
 
 function dispatchTruckToMap() {
+    ensureMapInitialized();
     const targetNameEl = document.getElementById('knapTargetMandiName');
     const targetName = targetNameEl ? targetNameEl.textContent : null;
     if (targetName) {
         connectBestToMap(targetName);
     } else {
-        document.getElementById('mapSection').scrollIntoView({ behavior: 'smooth' });
+        const mapSection = document.getElementById('graphVisualizerSection');
+        if (mapSection) {
+            mapSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
     }
 }
 
@@ -2842,7 +3453,7 @@ function initKnapsackMandiSelect() {
 
     const grp2 = document.createElement('optgroup');
     grp2.label = '📍 Regional State APMCs';
-    otherMandis.slice(0, 30).forEach(m => {
+    otherMandis.forEach(m => {
         const opt = document.createElement('option');
         opt.value = m.id;
         opt.textContent = `${m.name} (${m.state})`;
@@ -2850,12 +3461,39 @@ function initKnapsackMandiSelect() {
     });
     select.appendChild(grp2);
 
-    select.value = 'MND_DEL';
+    select.value = activeKnapsackMandiId || 'MND_DEL';
 }
 
-function runKnapsackOptimization() {
-    const capacity = parseInt(document.getElementById('truckCapacityInput').value) || 50;
-    const res = solve01Knapsack(SAMPLE_LOTS, capacity);
+function runKnapsackOptimization(options = {}) {
+    const silentWarning = Boolean(options && options.silentWarning);
+    const inputEl = document.getElementById('truckCapacityInput');
+    const errorEl = document.getElementById('knapsackErrorAlert');
+    const raw = inputEl ? inputEl.value.trim() : '';
+    const parsed = Number(raw);
+
+    if (!raw || !Number.isInteger(parsed) || parsed < 10 || parsed > 250) {
+        const msg = 'Invalid truck capacity: enter a whole number between 10 and 250 quintals.';
+        if (errorEl) {
+            errorEl.textContent = msg;
+            errorEl.classList.remove('hidden');
+        }
+        if (inputEl) inputEl.setAttribute('aria-invalid', 'true');
+        if (!silentWarning) {
+            showToast(msg, 'warning');
+        }
+        return;
+    }
+
+    if (errorEl) errorEl.classList.add('hidden');
+    if (inputEl) inputEl.removeAttribute('aria-invalid');
+
+    if (!SAMPLE_LOTS.length) {
+        const defaultMandi = MANDIS[activeKnapsackMandiId] || MANDIS.MND_DEL;
+        if (defaultMandi) refreshKnapsackLotsForMandi(defaultMandi);
+    }
+
+    const res = solve01Knapsack(SAMPLE_LOTS, parsed);
+    if (!res) return;
 
     document.getElementById('knapCapacityDisplay').textContent = `${res.capacity} qtl`;
     document.getElementById('knapLoadedDisplay').textContent = `${res.totalWeight} qtl`;
@@ -2879,15 +3517,31 @@ function runKnapsackOptimization() {
     const lotsContainer = document.getElementById('knapsackLotsList');
     lotsContainer.innerHTML = '';
 
+    if (res.selectedLots.length === 0) {
+        const targetMandi = MANDIS[activeKnapsackMandiId];
+        const dist = targetMandi ? getKnapsackOriginDistance(targetMandi.name) : 0;
+        const emptyNote = document.createElement('div');
+        emptyNote.className = 'selected-lot-card';
+        emptyNote.innerHTML = `
+            <div class="lot-body">
+                <strong>No Profitable Lots for This Long-Haul Route</strong>
+                <div class="text-xs text-muted">At ${Math.round(dist).toLocaleString('en-IN')} km with current freight &amp; cess deductions, none of the sample lots yield a positive net margin at ${targetMandi ? escapeHtml(targetMandi.name) : 'this destination'}. Select a closer APMC mandi or switch to Heavy Multi-Axle Truck above.</div>
+            </div>
+        `;
+        lotsContainer.appendChild(emptyNote);
+        return;
+    }
+
     res.selectedLots.forEach(lot => {
         const card = document.createElement('div');
         card.className = 'selected-lot-card';
         card.innerHTML = `
             <div class="lot-check">✓ LOADED</div>
             <div class="lot-body">
-                <strong>${lot.crop}</strong> (${lot.id})
-                <div class="text-xs text-muted">Weight: ${lot.weight} qtl • Net Profit: ₹${lot.profit.toLocaleString('en-IN')}</div>
-                <div class="text-xs">Destination: <strong>${lot.target}</strong></div>
+                <strong>${escapeHtml(lot.crop)}</strong> (${escapeHtml(lot.id)})
+                <div class="text-xs text-muted">Weight: ${lot.weight} qtl • Est. Net Profit: ₹${lot.profit.toLocaleString('en-IN')}</div>
+                <div class="text-xs text-muted">Gross ₹${lot.gross.toLocaleString('en-IN')} − Freight ₹${lot.freight.toLocaleString('en-IN')} − Cess ₹${lot.cess.toLocaleString('en-IN')}${lot.handling > 0 ? ` − Loss/Pack ₹${lot.handling.toLocaleString('en-IN')}` : ''}</div>
+                <div class="text-xs">Destination: <strong>${escapeHtml(lot.target)}</strong></div>
             </div>
         `;
         lotsContainer.appendChild(card);
@@ -2900,12 +3554,27 @@ function runKnapsackOptimization() {
 
 function runBSTPriceSearch() {
     const cropId = document.getElementById('bstCropSelect').value;
-    const minPrice = parseFloat(document.getElementById('bstMinPrice').value) || 0;
-    const maxPrice = parseFloat(document.getElementById('bstMaxPrice').value) || 10000;
+    const rawMin = document.getElementById('bstMinPrice').value.trim();
+    const rawMax = document.getElementById('bstMaxPrice').value.trim();
+    const minPrice = rawMin === '' ? 0 : Number(rawMin);
+    const maxPrice = rawMax === '' ? 10000 : Number(rawMax);
+
+    const crop = CROPS[cropId];
+    const container = document.getElementById('bstResultsList');
+    if (!container) return;
+    container.innerHTML = '';
+
+    if (!Number.isFinite(minPrice) || !Number.isFinite(maxPrice) || minPrice < 0 || maxPrice < 0) {
+        container.innerHTML = `<div class="p-3 text-muted">Please enter valid non-negative price bounds (≥ ₹0).</div>`;
+        return;
+    }
+
+    if (minPrice > maxPrice) {
+        container.innerHTML = `<div class="p-3 text-muted">Minimum price (₹${minPrice.toLocaleString('en-IN')}) cannot exceed maximum price (₹${maxPrice.toLocaleString('en-IN')}).</div>`;
+        return;
+    }
 
     const bst = new PriceBST();
-    const crop = CROPS[cropId];
-
     for (const mandi of Object.values(MANDIS)) {
         const price = mandi.prices[cropId];
         if (price) {
@@ -2914,24 +3583,24 @@ function runBSTPriceSearch() {
     }
 
     const matchedNodes = bst.findRange(minPrice, maxPrice);
-    const container = document.getElementById('bstResultsList');
-    container.innerHTML = '';
 
     if (matchedNodes.length === 0) {
-        container.innerHTML = `<div class="p-3 text-muted">No mandis found within price range ₹${minPrice} - ₹${maxPrice} for ${crop.name}.</div>`;
+        container.innerHTML = `<div class="p-3 text-muted">No mandis found within price range ₹${minPrice.toLocaleString('en-IN')} - ₹${maxPrice.toLocaleString('en-IN')} for ${escapeHtml(crop.name)}.</div>`;
         return;
     }
 
+    const frag = document.createDocumentFragment();
     matchedNodes.forEach(node => {
         const card = document.createElement('div');
         card.className = 'bst-node-card';
         card.innerHTML = `
             <div class="bst-price">₹${node.price.toFixed(2)} / qtl</div>
-            <div class="bst-mandi"><strong>${node.mandiName}</strong></div>
-            <div class="text-xs text-muted">${node.district}</div>
+            <div class="bst-mandi"><strong>${escapeHtml(node.mandiName)}</strong></div>
+            <div class="text-xs text-muted">${escapeHtml(node.district)}</div>
         `;
-        container.appendChild(card);
+        frag.appendChild(card);
     });
+    container.appendChild(frag);
 }
 
 // ==========================================
@@ -2940,14 +3609,14 @@ function runBSTPriceSearch() {
 
 function exportCSV() {
     if (!lastRankedResults || lastRankedResults.length === 0) {
-        alert("Please calculate mandi profits first before exporting!");
+        showToast("Calculate mandi profits before exporting.", "error");
         return;
     }
 
-    let csv = "Rank,Mandi Name,District,Crop,Quantity (qtl),Distance (km),Price (INR/qtl),Gross Revenue (INR),Transport Cost (INR),APMC Cess (INR),Net Profit (INR),Route\n";
+    let csv = "Rank,Mandi Name,District,Crop,Quantity (qtl),Trips,Distance (km),Price (INR/qtl),Gross Revenue (INR),Transport Cost (INR),APMC Cess (INR),Spoilage/Bagging Loss (INR),Net Profit (INR),Route\n";
 
     lastRankedResults.forEach(r => {
-        csv += `${r.rank},"${r.mandi.name}","${r.mandi.district}","${r.crop.name}",${r.quantity},${r.distanceKm.toFixed(1)},${r.pricePerQtl.toFixed(2)},${r.grossRevenue.toFixed(2)},${r.transportCost.toFixed(2)},${r.cessAmount.toFixed(2)},${r.netProfit.toFixed(2)},"${r.routePath.join(' -> ')}"\n`;
+        csv += `${r.rank},"${r.mandi.name}","${r.mandi.district}","${r.crop.name}",${r.quantity},${r.trips || 1},${r.distanceKm.toFixed(1)},${r.pricePerQtl.toFixed(2)},${r.grossRevenue.toFixed(2)},${r.transportCost.toFixed(2)},${r.cessAmount.toFixed(2)},${(r.handlingDeduction || 0).toFixed(2)},${r.netProfit.toFixed(2)},"${r.routePath.join(' -> ')}"\n`;
     });
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -3074,6 +3743,10 @@ function renderTourStep() {
     const tooltip = document.getElementById('tourTooltip');
     const spotlight = document.getElementById('tourSpotlight');
 
+    if (step.target === 'mapCard') {
+        ensureMapInitialized();
+    }
+
     // Ensure profits are calculated if targeting bestMandiHero
     if (step.target === 'bestMandiHero') {
         const resultsContainer = document.getElementById('resultsContainer');
@@ -3173,18 +3846,25 @@ function openLanguageModal() {
     const frag = document.createDocumentFragment();
 
     LANGUAGES.forEach(lang => {
-        const card = document.createElement('div');
-        card.className = `lang-card ${lang.code === currentLanguage ? 'active' : ''}`;
+        const card = document.createElement('button');
+        card.type = 'button';
+        const isActive = lang.code === currentLanguage;
+        card.className = `lang-card ${isActive ? 'active' : ''}`;
+        card.setAttribute('aria-pressed', isActive ? 'true' : 'false');
         card.innerHTML = `
-            <div class="lang-native">${lang.native}</div>
-            <div class="lang-eng">${lang.name}</div>
-            <div class="lang-reg">${lang.region}</div>
+            <div class="lang-native">${escapeHtml(lang.native)}</div>
+            <div class="lang-eng">${escapeHtml(lang.name)}</div>
+            <div class="lang-reg">${escapeHtml(lang.region)}</div>
         `;
         card.addEventListener('click', () => {
-            document.querySelectorAll('.lang-card').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.lang-card').forEach(c => {
+                c.classList.remove('active');
+                c.setAttribute('aria-pressed', 'false');
+            });
             card.classList.add('active');
+            card.setAttribute('aria-pressed', 'true');
             setLanguage(lang.code);
-            showToast(`Language switched to ${lang.native} (${lang.name})!`, 'success');
+            showToast(`Language switched to ${lang.native} (${lang.name}).`, 'success');
             setTimeout(() => {
                 closeLanguageModal(false);
             }, 320);
@@ -3195,6 +3875,9 @@ function openLanguageModal() {
     grid.appendChild(frag);
 
     modal.classList.remove('hidden');
+    const closeXBtn = document.getElementById('closeLangModalXBtn');
+    const activeBtn = grid.querySelector('.lang-card.active') || closeXBtn;
+    if (activeBtn) activeBtn.focus();
 }
 
 window.onLanguageChanged = function(langCode) {
@@ -3205,7 +3888,7 @@ window.onLanguageChanged = function(langCode) {
 
     // 2. Re-render Knapsack Optimizer results
     if (typeof runKnapsackOptimization === 'function') {
-        runKnapsackOptimization();
+        runKnapsackOptimization({ silentWarning: true });
     }
 
     // 3. Re-render BST price search
@@ -3216,7 +3899,7 @@ window.onLanguageChanged = function(langCode) {
     // 4. Update Origin display if user location is set
     const originDisp = document.getElementById('mapOriginDisplay');
     if (originDisp && currentUserLocation) {
-        originDisp.innerHTML = `Origin: <strong>${currentUserLocation.displayName}</strong>`;
+        originDisp.innerHTML = `Origin: <strong>${escapeHtml(currentUserLocation.displayName)}</strong>`;
     }
 
     // 5. Update Navbar language label
@@ -3265,45 +3948,12 @@ function debounce(fn, wait = 100) {
 function runLoadingScreen() {
     const loader = document.getElementById('appLoader');
     if (!loader) return;
-
-    const bar = document.getElementById('loaderProgressBar');
-    const statusText = document.getElementById('loaderStatusText');
-    const percentText = document.getElementById('loaderPercentText');
-
-    const stages = [
-        { pct: 28, text: "Connecting Wholesale APMC Markets..." },
-        { pct: 58, text: "Calculating Shortest Highway Routes..." },
-        { pct: 82, text: "Optimizing Truck Payload & Profits..." },
-        { pct: 96, text: "Connecting Live Real-Time Mandi Rates..." },
-        { pct: 100, text: "Ready! Jai Kisan 🌾" }
-    ];
-
-    let currentStage = 0;
-
-    function nextStage() {
-        if (currentStage >= stages.length) {
-            setTimeout(() => {
-                loader.classList.add('loader-hidden');
-                setTimeout(() => {
-                    loader.style.display = 'none';
-                }, 650);
-            }, 300);
-            return;
-        }
-
-        const stage = stages[currentStage];
-        if (bar) bar.style.width = `${stage.pct}%`;
-        if (percentText) percentText.textContent = `${stage.pct}%`;
-        if (statusText) statusText.textContent = stage.text;
-
-        currentStage++;
-        const delay = currentStage === stages.length ? 300 : 110 + Math.random() * 60;
-        setTimeout(nextStage, delay);
+    const statusEl = document.getElementById('loaderStatusText');
+    if (statusEl && typeof t === 'function') {
+        statusEl.textContent = t('connectingMandiRates');
     }
-
-    requestAnimationFrame(() => {
-        nextStage();
-    });
+    loader.classList.add('loader-hidden');
+    loader.style.display = 'none';
 }
 
 // ==========================================
@@ -3322,6 +3972,87 @@ function applyTheme(theme, syncMap = true) {
     if (typeof window.applyAppTheme === 'function') {
         window.applyAppTheme(theme, syncMap);
     }
+}
+
+// ==========================================
+// 14C. LEGAL, TRUST & ABOUT MODAL CONTROLLER
+// ==========================================
+
+const LEGAL_MODAL_SECTIONS = {
+    about: {
+        title: "About Sahi Mandi",
+        html: `
+            <p><strong>Sahi Mandi</strong> is an agricultural market logistics and profit decision-support web application designed to help Indian farmers compare net earnings across 100+ APMC mandis before dispatching harvest produce.</p>
+            <h4>What Sahi Mandi Computes</h4>
+            <ul>
+                <li><strong>Shortest Highway Routing:</strong> Uses Dijkstra's shortest-path algorithm across national highways and state corridors to estimate road distance from your village or coordinates.</li>
+                <li><strong>Transparent Deductions:</strong> Evaluates estimated gross revenue minus diesel freight (including multi-trip fixed loading costs when payload exceeds vehicle capacity), APMC market cess, perishable transit spoilage, or grain bagging overhead.</li>
+                <li><strong>Truck Load Optimization:</strong> Uses 0/1 Knapsack dynamic programming to combine multi-crop harvest lots within your truck's legal weight limit.</li>
+            </ul>
+            <p class="legal-note-box"><strong>Current Data Mode:</strong> All commodity rates currently displayed in Sahi Mandi are illustrative demo/simulated values—not live Agmarknet or e-NAM auction feeds.</p>
+        `
+    },
+    privacy: {
+        title: "Privacy Policy",
+        html: `
+            <p>Sahi Mandi operates primarily in your browser without user accounts or server-side tracking profiles.</p>
+            <h4>1. Geolocation &amp; OpenStreetMap Nominatim Disclosure</h4>
+            <p>If you click <strong>"Allow Location Permission (GPS)"</strong> or use quick GPS detection, your browser asks for permission to read your device's latitude and longitude coordinates. When granted, Sahi Mandi sends those coordinates directly from your browser to <strong>OpenStreetMap Nominatim</strong> (<code>https://nominatim.openstreetmap.org/reverse</code>) solely for reverse geocoding into a human-readable village, town, or district label. Similarly, pressing Enter on an unrecognized manual search term may query OpenStreetMap Nominatim's search API to locate the nearest highway node.</p>
+            <p>Usage of Nominatim is subject to OpenStreetMap's public API privacy terms. Sahi Mandi does not transmit your coordinates to any proprietary backend or store location history on external servers.</p>
+            <h4>2. Local Browser Storage</h4>
+            <p>We store your theme preference (<code>kisan_theme</code>), selected language (<code>kisan_lang</code>), intro modal dismissal flag, and last selected origin label/coordinates in your browser's <code>localStorage</code> solely to preserve settings across visits.</p>
+            <h4>3. Third-Party Map Tiles &amp; Assets</h4>
+            <p>Interactive maps load map tiles from OpenStreetMap Humanitarian (HOT) and Esri ArcGIS servers, and typography/map libraries from Google Fonts and unpkg CDN.</p>
+        `
+    },
+    terms: {
+        title: "Terms of Service & Disclaimer",
+        html: `
+            <h4>1. Agricultural Pricing &amp; Market Data Disclaimer</h4>
+            <p>All commodity auction prices, market tickers, and APMC cess rates displayed in this application are <strong>illustrative simulated demo figures</strong>. They do not represent live Agmarknet, e-NAM, or official APMC mandi quotes, and should never be treated as a guaranteed sale price.</p>
+            <h4>2. Routing, Freight &amp; Liability Disclaimer</h4>
+            <p>Highway distances, transit durations, diesel freight rates, toll exclusions, spoilage rates, and bagging estimates are simplified modeling approximations. Actual transport costs depend on fuel fluctuations, highway tolls, weather, road closures, vehicle condition, loading labor, and crop moisture/grade inspections.</p>
+            <p class="legal-note-box"><strong>Important:</strong> Always confirm live commodity rates, arrival rules, and APMC charges directly with your local mandi office or licensed commission agent before transporting produce. Sahi Mandi is provided "as is" without warranties of any kind, and its authors accept no liability for trading losses, transit spoilage, route delays, or financial decisions made using these estimates.</p>
+        `
+    },
+    contact: {
+        title: "Contact & Data Feedback",
+        html: `
+            <p>We welcome corrections for APMC mandi coordinates, market cess rates, state highway links, and regional language translations.</p>
+            <ul>
+                <li><strong>Support &amp; Data Corrections:</strong> <a href="mailto:support@sahimandi.in">support@sahimandi.in</a></li>
+                <li><strong>Live Rate Verification:</strong> For official daily mandi arrivals and modal prices, consult your state Agricultural Marketing Board or the national e-NAM / Agmarknet portals before dispatch.</li>
+                <li><strong>Reporting Issues:</strong> Please include your origin district, selected crop, vehicle type, and target mandi name when reporting a routing or calculation issue.</li>
+            </ul>
+        `
+    }
+};
+
+function openLegalModal(tab = 'about') {
+    const modal = document.getElementById('infoLegalModal');
+    const titleEl = document.getElementById('infoModalTitle');
+    const bodyEl = document.getElementById('legalModalBody');
+    const section = LEGAL_MODAL_SECTIONS[tab] || LEGAL_MODAL_SECTIONS.about;
+
+    if (titleEl) titleEl.textContent = section.title;
+    if (bodyEl) bodyEl.innerHTML = section.html;
+
+    document.querySelectorAll('.legal-tab-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-legal-tab') === tab;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+
+    if (modal) {
+        modal.classList.remove('hidden');
+        const closeBtn = document.getElementById('closeLegalModalBtn');
+        if (closeBtn) closeBtn.focus();
+    }
+}
+
+function closeLegalModal() {
+    const modal = document.getElementById('infoLegalModal');
+    if (modal) modal.classList.add('hidden');
 }
 
 // ==========================================
@@ -3379,36 +4110,96 @@ document.addEventListener('DOMContentLoaded', () => {
     cropSelect.appendChild(cropFrag);
     bstCropSelect.appendChild(bstCropFrag);
 
+    // Restore saved calculator preferences (crop, qty, vehicle, algo)
+    const quantityInput = document.getElementById('quantityInput');
+    const vehicleSelect = document.getElementById('vehicleSelect');
+    const algoSelect = document.getElementById('algoSelect');
+    try {
+        const savedCalcStr = localStorage.getItem('kisan_calc_prefs');
+        if (savedCalcStr) {
+            const prefs = JSON.parse(savedCalcStr);
+            if (prefs.crop && CROPS[prefs.crop] && cropSelect) cropSelect.value = prefs.crop;
+            if (prefs.quantity && Number(prefs.quantity) > 0 && quantityInput) quantityInput.value = prefs.quantity;
+            if (prefs.vehicle && VEHICLES[prefs.vehicle] && vehicleSelect) vehicleSelect.value = prefs.vehicle;
+            if (prefs.algo && algoSelect && (prefs.algo === 'QUICK' || prefs.algo === 'MERGE')) algoSelect.value = prefs.algo;
+        }
+    } catch (e) {}
+
+    function saveCalcPrefs() {
+        try {
+            localStorage.setItem('kisan_calc_prefs', JSON.stringify({
+                crop: cropSelect ? cropSelect.value : 'ONION',
+                quantity: quantityInput ? quantityInput.value : '20',
+                vehicle: vehicleSelect ? vehicleSelect.value : 'TRACTOR',
+                algo: algoSelect ? algoSelect.value : 'QUICK'
+            }));
+        } catch (e) {}
+    }
+
     // Set initial language
     const savedLang = localStorage.getItem('kisan_lang') || 'en';
     setLanguage(savedLang);
 
-    // Defer Leaflet Map initialization slightly for zero frame drop on startup
-    requestAnimationFrame(() => {
-        initLeafletMap();
-    });
+    // Lazy-initialize heavy Leaflet Map & highway network when map section enters viewport or is interacted with
+    const mapSectionEl = document.getElementById('graphVisualizerSection');
+    if (mapSectionEl && 'IntersectionObserver' in window) {
+        mapInitObserver = new IntersectionObserver((entries) => {
+            if (entries.some(entry => entry.isIntersecting)) {
+                ensureMapInitialized();
+            }
+        }, { rootMargin: '400px 0px' });
+        mapInitObserver.observe(mapSectionEl);
+    } else {
+        setTimeout(ensureMapInitialized, 800);
+    }
+
+    const mapSearchInput = document.getElementById('mapMandiSearchInput');
+    if (mapSearchInput) {
+        mapSearchInput.addEventListener('focus', () => ensureMapInitialized(), { once: true });
+    }
 
     // Initial silent calculations (no auto-scroll on boot)
     initKnapsackMandiSelect();
     calculateNetProfits({ isInitial: true });
-    runKnapsackOptimization();
+    syncKnapsackWithActiveState();
     runBSTPriceSearch();
 
     // Start real-time live APMC auction rate engine & ticker
     initLiveMarketFeed();
 
-    // Show intro modal unless user explicitly opted out via checkbox
-    const skipIntro = localStorage.getItem('kisan_skip_intro');
-    if (skipIntro !== 'true') {
-        openLanguageModal();
-    } else {
-        const modal = document.getElementById('languageModal');
-        if (modal) modal.classList.add('hidden');
+    const tickerTrack = document.getElementById('tickerTrack');
+    if (tickerTrack) {
+        tickerTrack.addEventListener('click', (e) => {
+            const item = e.target.closest('.ticker-item[data-focus-mandi]');
+            if (item) {
+                focusMandiOnMap(item.getAttribute('data-focus-mandi'));
+            }
+        });
+    }
 
-        // If intro was skipped, show location prompt on first visit
-        if (localStorage.getItem('kisan_loc_modal_dismissed') !== 'true' && localStorage.getItem('kisan_user_location_set') !== 'true') {
-            setTimeout(openLocationPromptModal, 600);
-        }
+    // Keep intro modals hidden on initial boot; user can open via header navigation buttons
+    const modal = document.getElementById('languageModal');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeLanguageModal(false);
+        });
+    }
+    const locModal = document.getElementById('locationPromptModal');
+    if (locModal) {
+        locModal.classList.add('hidden');
+        locModal.addEventListener('click', (e) => {
+            if (e.target === locModal) closeLocationPromptModal();
+        });
+    }
+
+    // Top-15 / Show All 109 pagination button
+    const toggleAllBtn = document.getElementById('btnToggleAllMandis');
+    if (toggleAllBtn) {
+        toggleAllBtn.addEventListener('click', () => {
+            showAllMandis = !showAllMandis;
+            syncActiveResultsView();
+        });
     }
 
     // Table vs Card view switcher
@@ -3423,6 +4214,7 @@ document.addEventListener('DOMContentLoaded', () => {
             viewCardsBtn.classList.remove('active-view');
             tableViewWrapper.classList.remove('hidden');
             cardsViewWrapper.classList.add('hidden');
+            if (tableRenderPending) syncActiveResultsView();
         });
 
         viewCardsBtn.addEventListener('click', () => {
@@ -3430,6 +4222,7 @@ document.addEventListener('DOMContentLoaded', () => {
             viewTableBtn.classList.remove('active-view');
             tableViewWrapper.classList.add('hidden');
             cardsViewWrapper.classList.remove('hidden');
+            if (cardsRenderPending) syncActiveResultsView();
         });
     }
 
@@ -3437,14 +4230,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const mobileNavToggle = document.getElementById('mobileNavToggle');
     const mainNavLinks = document.getElementById('mainNavLinks');
     if (mobileNavToggle && mainNavLinks) {
+        mobileNavToggle.setAttribute('aria-expanded', 'false');
         mobileNavToggle.addEventListener('click', () => {
-            mainNavLinks.classList.toggle('mobile-open');
+            const isOpen = mainNavLinks.classList.toggle('mobile-open');
+            mobileNavToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         });
 
         // Close menu on link click
         mainNavLinks.querySelectorAll('a').forEach(a => {
-            a.addEventListener('click', () => mainNavLinks.classList.remove('mobile-open'));
+            a.addEventListener('click', () => {
+                mainNavLinks.classList.remove('mobile-open');
+                mobileNavToggle.setAttribute('aria-expanded', 'false');
+            });
         });
+
+        const mobileDrawerTourBtn = document.getElementById('mobileDrawerTourBtn');
+        if (mobileDrawerTourBtn) {
+            mobileDrawerTourBtn.addEventListener('click', () => {
+                mainNavLinks.classList.remove('mobile-open');
+                mobileNavToggle.setAttribute('aria-expanded', 'false');
+                startTour();
+            });
+        }
     }
 
     // Tour close events
@@ -3461,24 +4268,101 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Event listeners with fast debouncing
-    const debouncedCalculate = debounce(() => calculateNetProfits({ isUserAction: true }), 100);
-    const quantityInput = document.getElementById('quantityInput');
+    const debouncedCalculate = debounce(() => {
+        saveCalcPrefs();
+        calculateNetProfits({ isUserAction: true });
+    }, 100);
     if (quantityInput) {
         quantityInput.addEventListener('input', debouncedCalculate);
     }
 
-    document.getElementById('btnCalculate').addEventListener('click', () => calculateNetProfits({ isUserAction: true }));
-    document.getElementById('cropSelect').addEventListener('change', () => calculateNetProfits({ isUserAction: true }));
-    document.getElementById('villageSelect').addEventListener('change', () => calculateNetProfits({ isUserAction: true }));
-    document.getElementById('vehicleSelect').addEventListener('change', () => calculateNetProfits({ isUserAction: true }));
-    document.getElementById('algoSelect').addEventListener('change', () => calculateNetProfits({ isUserAction: true }));
+    async function handleCalcSubmit(e) {
+        if (e) e.preventDefault();
+        saveCalcPrefs();
+        const manualInput = document.getElementById('manualLocationInput');
+        const typedOrigin = manualInput ? manualInput.value.trim() : '';
+        if (manualInput && typedOrigin && normalizeLocationQuery(typedOrigin) !== normalizeLocationQuery(currentUserLocation.displayName)) {
+            const res = await resolveLocationQuery(typedOrigin, { allowGeocode: true, flyMap: true });
+            if (res.superseded || res.reason === 'aborted') return;
+            if (!res.ok) {
+                const errorAlert = document.getElementById('errorAlert');
+                if (errorAlert) {
+                    errorAlert.textContent = `Could not resolve origin "${typedOrigin}". Select a matching location, use GPS, or pick on the map.`;
+                    errorAlert.classList.remove('hidden');
+                }
+                showToast(`Could not resolve origin "${typedOrigin}".`, 'warning');
+                return;
+            }
+        }
+        calculateNetProfits({ isUserAction: true });
+    }
+
+    const profitCalcForm = document.getElementById('profitCalcForm');
+    if (profitCalcForm) {
+        profitCalcForm.addEventListener('submit', handleCalcSubmit);
+    } else {
+        const calcBtn = document.getElementById('btnCalculate');
+        if (calcBtn) calcBtn.addEventListener('click', handleCalcSubmit);
+    }
+
+    cropSelect.addEventListener('change', () => { saveCalcPrefs(); calculateNetProfits({ isUserAction: true }); });
+    villageSelect.addEventListener('change', () => calculateNetProfits({ isUserAction: true }));
+    vehicleSelect.addEventListener('change', () => { saveCalcPrefs(); calculateNetProfits({ isUserAction: true }); });
+    algoSelect.addEventListener('change', () => { saveCalcPrefs(); calculateNetProfits({ isUserAction: true }); });
 
     document.getElementById('btnExportCSV').addEventListener('click', exportCSV);
     document.getElementById('btnPrintReport').addEventListener('click', () => window.print());
-    document.getElementById('btnOptimizeTruck').addEventListener('click', runKnapsackOptimization);
+    document.getElementById('btnOptimizeTruck').addEventListener('click', () => runKnapsackOptimization({ silentWarning: false }));
+    const truckCapInput = document.getElementById('truckCapacityInput');
+    if (truckCapInput) {
+        truckCapInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                runKnapsackOptimization({ silentWarning: false });
+            }
+        });
+    }
     document.getElementById('btnSearchBST').addEventListener('click', runBSTPriceSearch);
+    ['bstMinPrice', 'bstMaxPrice'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    runBSTPriceSearch();
+                }
+            });
+        }
+    });
     document.getElementById('langModalBtn').addEventListener('click', openLanguageModal);
     document.getElementById('tourBtn').addEventListener('click', startTour);
+
+    // Legal / Trust / About Footer & Modal Events
+    document.querySelectorAll('.footer-link-btn[data-legal-tab], .legal-tab-btn[data-legal-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            openLegalModal(btn.getAttribute('data-legal-tab'));
+        });
+    });
+    const closeLegalBtn = document.getElementById('closeLegalModalBtn');
+    if (closeLegalBtn) closeLegalBtn.addEventListener('click', closeLegalModal);
+    const infoLegalModal = document.getElementById('infoLegalModal');
+    if (infoLegalModal) {
+        infoLegalModal.addEventListener('click', (e) => {
+            if (e.target.id === 'infoLegalModal') closeLegalModal();
+        });
+    }
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (tourOverlay && !tourOverlay.classList.contains('hidden')) {
+            closeTour();
+        } else if (modal && !modal.classList.contains('hidden')) {
+            closeLanguageModal(false);
+        } else if (locModal && !locModal.classList.contains('hidden')) {
+            closeLocationPromptModal();
+        } else if (infoLegalModal && !infoLegalModal.classList.contains('hidden')) {
+            closeLegalModal();
+        }
+    });
     
     // Map View & Layer Control Event Listeners
     const btnAllIndia = document.getElementById('btnViewAllIndia');
@@ -3538,8 +4422,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (closeLangModalBtn) {
         closeLangModalBtn.addEventListener('click', () => closeLanguageModal(false));
     }
+    const closeLangModalXBtn = document.getElementById('closeLangModalXBtn');
+    if (closeLangModalXBtn) {
+        closeLangModalXBtn.addEventListener('click', () => closeLanguageModal(false));
+    }
 
     document.getElementById('tourNextBtn').addEventListener('click', nextTourStep);
     document.getElementById('tourPrevBtn').addEventListener('click', prevTourStep);
     document.getElementById('tourSkipBtn').addEventListener('click', closeTour);
+
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        });
+    }
 });

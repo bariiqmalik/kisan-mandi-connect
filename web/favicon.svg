@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sahi Mandi Logo">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#166534"/>
+      <stop offset="100%" stop-color="#15803D"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bgGrad)"/>
+  <path d="M32 48V24" stroke="#F8FAFC" stroke-width="4" stroke-linecap="round"/>
+  <path d="M32 34C24 34 18 28 18 20C26 20 32 25 32 34Z" fill="#A7F3D0"/>
+  <path d="M32 28C40 28 46 22 46 14C38 14 32 19 32 28Z" fill="#FDE68A"/>
+  <circle cx="32" cy="49" r="3" fill="#F59E0B"/>
+</svg>

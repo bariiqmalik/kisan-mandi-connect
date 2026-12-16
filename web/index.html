@@ -3,8 +3,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kisan Mandi Connect — Smart APMC Logistics & Profit Optimizer</title>
-    <meta name="description" content="Agricultural decision engine helping Indian farmers discover highest net profit mandis with shortest highway driving routes, diesel freight deductions, and smart truck payload planning.">
+    <title>Sahi Mandi — Smart APMC Logistics & Profit Optimizer</title>
+    <meta name="description" content="Compare estimated wholesale APMC mandi net profits across 109+ Indian markets, compute shortest highway truck routes, deduct diesel freight, APMC cess, and spoilage, and optimize multi-crop truck payloads.">
+    <!-- SEO, Canonical, Manifest, Favicon & Social Metadata -->
+    <link rel="canonical" href="https://kisan-mandi-connect.vercel.app/">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#166534">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Sahi Mandi — Smart APMC Logistics & Profit Optimizer">
+    <meta property="og:description" content="Compare wholesale APMC mandi prices across 100+ Indian markets, compute shortest highway truck routes, deduct diesel freight & spoilage, and maximize net farmer profit.">
+    <meta property="og:url" content="https://kisan-mandi-connect.vercel.app/">
+    <meta property="og:image" content="https://kisan-mandi-connect.vercel.app/assets/images/hero_banner.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Sahi Mandi — Smart APMC Logistics & Profit Optimizer">
+    <meta name="twitter:description" content="Find highest net-profit APMC mandis with shortest highway routes, freight deductions, and truck payload planning.">
+    <meta name="twitter:image" content="https://kisan-mandi-connect.vercel.app/assets/images/hero_banner.jpg">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Sahi Mandi",
+      "url": "https://kisan-mandi-connect.vercel.app/",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Web",
+      "description": "Agricultural decision engine helping Indian farmers discover highest net profit mandis with shortest highway driving routes, diesel freight deductions, and smart truck payload planning."
+    }
+    </script>
     
     <!-- Theme Flash Prevention & Global Controller -->
     <script>
@@ -80,22 +105,33 @@
         })();
     </script>
 
-    <!-- Google Fonts: Plus Jakarta Sans (UI) & JetBrains Mono (Data/Metrics) -->
+    <!-- Preload Hero LCP Image -->
+    <link rel="preload" as="image" href="assets/images/hero_banner.webp" fetchpriority="high">
+
+    <!-- Preconnect & Stylesheets -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
-    <!-- Leaflet CSS for Real India Map -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <!-- Leaflet CSS for Real India Map (below the fold; non-render-blocking) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" media="print" onload="this.media='all'"/>
+    <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/></noscript>
     
-    <link rel="stylesheet" href="style.css?v=20261024_userloc">
+    <link rel="stylesheet" href="style.css?v=20261216v2">
 </head>
 <body>
+    <noscript>
+        <style>#appLoader { display: none !important; }</style>
+        <div class="noscript-banner" role="alert">
+            JavaScript is disabled in your browser. Enable JavaScript to calculate mandi net profits, highway routes, and truck payloads.
+        </div>
+    </noscript>
 
     <!-- ========================================== -->
     <!-- ENTERPRISE SPLASH LOADING SCREEN           -->
     <!-- ========================================== -->
-    <div id="appLoader" class="app-loader" role="progressbar" aria-label="Loading Application">
+    <div id="appLoader" class="app-loader hidden" role="progressbar" aria-label="Loading Application" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
         <div class="loader-glass-card">
             <div class="loader-brand-wrapper">
                 <div class="loader-icon-liquid">
@@ -104,7 +140,7 @@
                         <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
                     </svg>
                 </div>
-                <h1 class="loader-title">Kisan Mandi Connect</h1>
+                <p class="loader-title" data-i18n="appTitle">Sahi Mandi</p>
                 <p class="loader-subtitle">APMC Market Intelligence & Logistics Engine</p>
             </div>
             
@@ -138,8 +174,9 @@
     <!-- ========================================== -->
     <!-- INTRO & LANGUAGE SELECTION MODAL           -->
     <!-- ========================================== -->
-    <div id="languageModal" class="modal-overlay hidden">
+    <div id="languageModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="langModalTitle">
         <div class="modal-card">
+            <button type="button" id="closeLangModalXBtn" class="tooltip-close-btn legal-close-btn" aria-label="Close Language Dialog">✕</button>
             <div class="modal-header">
                 <div class="modal-logo-svg">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -147,8 +184,8 @@
                         <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
                     </svg>
                 </div>
-                <h2 id="langModalTitle" class="modal-title">Welcome to Kisan Mandi Connect</h2>
-                <h3 class="modal-sub-hindi">किसान मंडी कनेक्ट में आपका स्वागत है</h3>
+                <h2 id="langModalTitle" class="modal-title" data-i18n="tourWelcomeTitle">Welcome to Sahi Mandi</h2>
+                <p class="modal-sub-hindi">सही मंडी में आपका स्वागत है</p>
                 <p id="langModalSub" class="modal-desc" data-i18n="selectLanguageSubtitle">
                     Select your preferred Indian language to get personalized mandi insights & take a tour:
                 </p>
@@ -161,7 +198,7 @@
                         </div>
                         <div class="feat-text">
                             <strong>100+ APMC Mandis</strong>
-                            <span>Real-time wholesale auction pricing across all Indian states</span>
+                            <span>Illustrative APMC price comparisons across Indian states (Demo)</span>
                         </div>
                     </div>
                     <div class="intro-feat">
@@ -225,9 +262,9 @@
                     </svg>
                 </div>
                 <h2 id="locModalTitle" class="modal-title">Set Your Farm / Harvest Origin</h2>
-                <h3 class="modal-sub-hindi">अपनी फार्म या गाँव की लोकेशन चुनें</h3>
+                <p class="modal-sub-hindi">अपनी फार्म या गाँव की लोकेशन चुनें</p>
                 <p class="modal-desc">
-                    To compute real highway routes, live diesel freight, and recommend highest net-profit APMC mandis, we need your origin location:
+                    To compute highway routes, estimated diesel freight, and recommend highest net-profit APMC mandis, we need your origin location:
                 </p>
             </div>
 
@@ -235,24 +272,31 @@
             <div class="location-options-grid">
                 <!-- Option 1: GPS Automatic -->
                 <div class="loc-opt-card featured-loc-card">
-                    <div class="loc-opt-icon">🎯</div>
+                    <div class="loc-opt-icon" aria-hidden="true">
+                        <svg class="loc-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
+                    </div>
                     <div class="loc-opt-body">
-                        <div class="loc-opt-badge">Recommended</div>
-                        <h4 class="loc-opt-title">Automatic GPS Detection</h4>
-                        <p class="loc-opt-desc">Allow browser location permission to automatically pinpoint your farm and find nearest highway connections.</p>
+                        <div class="loc-opt-badge">Automatic</div>
+                        <h3 class="loc-opt-title">Browser GPS Detection</h3>
+                        <p class="loc-opt-desc">Detect your current farm coordinates and connect to nearest highway nodes automatically.</p>
                         <button type="button" id="btnModalAllowGps" class="btn btn-primary btn-block">
-                            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/></svg>
+                            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
                             <span>Allow Location Permission (GPS)</span>
                         </button>
+                        <p class="loc-privacy-disclosure">
+                            Privacy Notice: Clicking "Allow Location Permission (GPS)" sends your latitude/longitude coordinates to OpenStreetMap Nominatim (<code>https://nominatim.openstreetmap.org/reverse</code>) solely for reverse geocoding into a town or district name.
+                        </p>
                     </div>
                 </div>
 
                 <!-- Option 2: Enter Manually -->
                 <div class="loc-opt-card">
-                    <div class="loc-opt-icon">✍️</div>
+                    <div class="loc-opt-icon" aria-hidden="true">
+                        <svg class="loc-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </div>
                     <div class="loc-opt-body">
-                        <h4 class="loc-opt-title">Enter Location Manually</h4>
-                        <p class="loc-opt-desc">Search your village, district, or city from 100+ agricultural hubs across all Indian states.</p>
+                        <h3 class="loc-opt-title">Search Village or District</h3>
+                        <p class="loc-opt-desc">Type your village, taluka, or district to match against our national agricultural database.</p>
                         <div class="modal-search-wrap">
                             <input type="text" id="modalLocSearchInput" class="form-control" placeholder="Search city, village, or district..." autocomplete="off">
                             <div id="modalLocSuggestions" class="location-suggestions-dropdown hidden"></div>
@@ -262,10 +306,12 @@
 
                 <!-- Option 3: Select on Map -->
                 <div class="loc-opt-card">
-                    <div class="loc-opt-icon">🗺️</div>
+                    <div class="loc-opt-icon" aria-hidden="true">
+                        <svg class="loc-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+                    </div>
                     <div class="loc-opt-body">
-                        <h4 class="loc-opt-title">Select Directly on GIS Map</h4>
-                        <p class="loc-opt-desc">Click anywhere on our interactive road map of India or drag the farm pin to test different origins.</p>
+                        <h3 class="loc-opt-title">Select on Road Map</h3>
+                        <p class="loc-opt-desc">Click or tap anywhere on the interactive road map to drop your origin pin.</p>
                         <button type="button" id="btnModalSelectMap" class="btn btn-outline btn-block">
                             <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
                             <span>Pick Farm on Map</span>
@@ -277,7 +323,7 @@
             <!-- Modal Footer -->
             <div class="modal-footer-loc">
                 <button type="button" id="btnModalSkipDefault" class="btn-text-link">
-                    Continue with default origin (Junnar / Pune Valley) ➔
+                    Continue with Junnar (Pune Valley) as default origin
                 </button>
             </div>
         </div>
@@ -291,8 +337,8 @@
         <div id="tourSpotlight" class="tour-spotlight"></div>
         <div id="tourTooltip" class="tour-tooltip">
             <button id="tourTooltipCloseBtn" class="tooltip-close-btn" aria-label="Close Tour">✕</button>
-            <div class="tour-step-counter" id="tourStepCounter">1 / 6</div>
-            <h4 id="tourTitle" class="tour-title">Welcome!</h4>
+            <div class="tour-step-counter" id="tourStepCounter">1 / 7</div>
+            <h3 id="tourTitle" class="tour-title">Welcome!</h3>
             <p id="tourBody" class="tour-body">Explore the app.</p>
             <div class="tour-actions">
                 <button id="tourSkipBtn" class="btn btn-secondary btn-sm" data-i18n="tourSkip">Skip Tour</button>
@@ -309,7 +355,7 @@
     <!-- ========================================== -->
     <header class="app-header">
         <div class="header-container">
-            <a href="#" class="brand" aria-label="Kisan Mandi Connect Home">
+            <a href="#" class="brand">
                 <div class="brand-icon">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
@@ -317,7 +363,7 @@
                     </svg>
                 </div>
                 <div class="brand-text">
-                    <span class="brand-title" data-i18n="appTitle">Kisan Mandi Connect</span>
+                    <span class="brand-title" data-i18n="appTitle">Sahi Mandi</span>
                     <span class="brand-badge">APMC Intelligence & Logistics Engine</span>
                 </div>
             </a>
@@ -326,8 +372,12 @@
                 <a href="#cropCalculatorSection" class="nav-item active" data-i18n="navCalculator">Profit Calculator</a>
                 <a href="#knapsackSection" class="nav-item" data-i18n="navKnapsack">Truck Load Planner</a>
                 <a href="#bstSection" class="nav-item" data-i18n="navBST">Search by Price</a>
-                <a href="#graphVisualizerSection" class="nav-item" data-i18n="navGraph">Live India Map</a>
+                <a href="#graphVisualizerSection" class="nav-item" data-i18n="navGraph">Road Network</a>
                 <a href="#benchmarkSection" class="nav-item" data-i18n="navBenchmark">Speed & Accuracy</a>
+                <button type="button" id="mobileDrawerTourBtn" class="nav-item nav-drawer-tour-btn">
+                    <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                    <span data-i18n="takeTourBtn">Take App Tour</span>
+                </button>
             </nav>
 
             <div class="header-actions">
@@ -357,12 +407,12 @@
     </header>
 
     <!-- ========================================== -->
-    <!-- LIVE APMC COMMODITY TICKER BAR (REAL-TIME) -->
+    <!-- COMMODITY TICKER BAR (DEMO DATA)           -->
     <!-- ========================================== -->
-    <div id="liveMarketTickerBar" class="live-ticker-bar" role="region" aria-label="Real-time Live Mandi Auction Ticker">
-        <div class="ticker-badge">
-            <span class="live-dot"></span>
-            <span class="ticker-badge-text">LIVE APMC FEED</span>
+    <div id="liveMarketTickerBar" class="live-ticker-bar" role="region" aria-label="Simulated Demo Mandi Price Ticker">
+        <div class="ticker-badge demo-mode-badge">
+            <span class="live-dot demo-dot" aria-hidden="true"></span>
+            <span class="ticker-badge-text" data-i18n="tickerBadge">DEMO / SIMULATED PRICES</span>
         </div>
         <div class="ticker-marquee-wrap">
             <div id="tickerTrack" class="ticker-track">
@@ -370,47 +420,51 @@
             </div>
         </div>
         <div class="ticker-meta">
-            <span id="tickerLastUpdate" class="ticker-time">Sync: Real-time</span>
+            <button type="button" id="tickerPauseBtn" class="ticker-pause-btn" aria-pressed="false" aria-label="Pause ticker animation" title="Pause ticker animation">
+                <svg id="tickerPauseIcon" class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            </button>
+            <span id="tickerLastUpdate" class="ticker-time" data-i18n="tickerSync">Illustrative estimates • Not live quotes</span>
         </div>
     </div>
 
     <!-- ========================================== -->
-    <!-- HERO SECTION                               -->
+    <!-- MAIN CONTENT LANDMARK                      -->
     <!-- ========================================== -->
-    <section id="heroSection" class="hero-section">
+    <main id="mainContent">
+        <!-- ========================================== -->
+        <!-- HERO SECTION                               -->
+        <!-- ========================================== -->
+        <section id="heroSection" class="hero-section">
         <div class="hero-container" id="heroCard">
             <div class="hero-content">
-                <div class="hero-pill">
-                    <svg class="hero-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></svg>
-                    <span>Smart Decision Engine for Indian Agriculture</span>
-                </div>
-                <h2 class="hero-heading" data-i18n="heroTitle">
+                <span class="section-overline">APMC Logistics & Market Comparison</span>
+                <h1 class="hero-heading" data-i18n="heroTitle">
                     Sell Smart, Earn Maximum Profit for Every Quintal
-                </h2>
+                </h1>
                 <p class="hero-description" data-i18n="heroSubtitle">
-                    Don't just sell at the nearest mandi. Compare real auction prices across 100+ national APMC terminals, find shortest highway driving routes, deduct transport freight & spoilage, and maximize your net returns.
+                    Don't just sell at the nearest mandi. Compare illustrative prices across 100+ national APMC terminals, find shortest highway driving routes, deduct transport freight &amp; spoilage, and maximize your net returns.
                 </p>
-                <div class="hero-stats-row">
-                    <div class="hero-stat">
-                        <span class="hero-stat-num">100+</span>
-                        <span class="hero-stat-label">APMC Mandis</span>
-                    </div>
-                    <div class="hero-stat">
-                        <span class="hero-stat-num">15+</span>
-                        <span class="hero-stat-label">Rural Hubs</span>
-                    </div>
-                    <div class="hero-stat">
-                        <span class="hero-stat-num">Fastest</span>
-                        <span class="hero-stat-label">Truck Highway Routes</span>
-                    </div>
-                    <div class="hero-stat">
-                        <span class="hero-stat-num">Max Profit</span>
-                        <span class="hero-stat-label">Truck Payload Planner</span>
-                    </div>
+                <div class="hero-caps-row">
+                    <span class="hero-cap-badge">
+                        <svg class="cap-check-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        100+ APMC Mandis
+                    </span>
+                    <span class="hero-cap-badge">
+                        <svg class="cap-check-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        Highway Routing (Dijkstra)
+                    </span>
+                    <span class="hero-cap-badge">
+                        <svg class="cap-check-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        Freight & Spoilage Deductions
+                    </span>
+                    <span class="hero-cap-badge">
+                        <svg class="cap-check-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        Truck Payload Planner
+                    </span>
                 </div>
             </div>
             <div class="hero-image-wrapper">
-                <img src="assets/images/hero_banner.jpg" alt="Indian Farmer with Smartphone at Sunrise" class="hero-img">
+                <img src="assets/images/hero_banner.webp" width="960" height="536" fetchpriority="high" decoding="async" alt="Indian Farmer with Smartphone at Sunrise" class="hero-img">
             </div>
         </div>
     </section>
@@ -418,17 +472,33 @@
     <!-- ========================================== -->
     <!-- SECTION 1: MANDI PROFIT CALCULATOR         -->
     <!-- ========================================== -->
-    <main class="main-content">
+    <div class="main-content">
+        <!-- Prominent Demo / Simulated Pricing Disclaimer Banner -->
+        <div id="demoDisclaimerBanner" class="demo-disclaimer-banner" role="note" aria-label="Simulated Pricing Notice">
+            <div class="disclaimer-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+            </div>
+            <div class="disclaimer-copy">
+                <strong data-i18n="demoBannerTitle">DEMO / SIMULATED PRICES:</strong>
+                <span data-i18n="demoBannerText">No live Agmarknet or e-NAM API is connected. Displayed commodity rates and periodic price ticks are illustrative simulated estimates for route &amp; profit planning—not live auction quotes. Confirm current rates directly with your APMC mandi before dispatch.</span>
+            </div>
+        </div>
+
         <section id="cropCalculatorSection" class="calc-section">
             <div class="section-title-wrap">
                 <span class="section-overline">Compare Mandis & Maximize Profit</span>
                 <h2 class="section-title" data-i18n="calcHeader">Mandi Net Profit Recommendation Engine</h2>
-                <p class="section-subtitle" data-i18n="calcSubheader">Compare wholesale prices, deduct diesel freight & transit losses, and see your exact take-home earnings</p>
+                <p class="section-subtitle" data-i18n="calcSubheader">Compare wholesale prices, deduct diesel freight & transit losses, and see your estimated take-home earnings</p>
             </div>
 
             <div class="calc-card" id="calcCard">
-                <div id="errorAlert" class="alert alert-error hidden"></div>
+                <div id="errorAlert" class="alert alert-error hidden" role="alert" aria-live="polite"></div>
 
+                <form id="profitCalcForm" novalidate>
                 <div class="form-grid">
                     <!-- Crop Selection -->
                     <div class="form-group">
@@ -441,7 +511,7 @@
                     <!-- Quantity Input -->
                     <div class="form-group">
                         <label for="quantityInput" class="form-label" data-i18n="labelQuantity">Harvest Quantity (Quintals)</label>
-                        <input type="number" id="quantityInput" class="form-control" value="50" min="1" max="1000" placeholder="e.g. 50 (1 Quintal = 100 kg)">
+                        <input type="number" id="quantityInput" class="form-control" value="40" min="1" max="1000" placeholder="e.g. 40 (1 Quintal = 100 kg)">
                     </div>
 
                     <!-- Source Location / Farm Origin Selection -->
@@ -463,7 +533,7 @@
                             </div>
                             <div id="locationSuggestionsDropdown" class="location-suggestions-dropdown hidden"></div>
                         </div>
-                        <select id="villageSelect" class="form-control form-select hidden-select-compat">
+                        <select id="villageSelect" class="form-control form-select hidden-select-compat" aria-label="Source hub compatibility selector" aria-hidden="true" tabindex="-1">
                             <!-- Populated in app.js for backwards compatibility -->
                         </select>
                     </div>
@@ -489,16 +559,29 @@
                     </div>
                 </div>
 
+                <div id="multiTripNotice" class="alert alert-warning hidden" role="status" aria-live="polite"></div>
+
                 <div class="form-actions">
-                    <button id="btnCalculate" class="btn btn-primary btn-large">
+                    <button type="submit" id="btnCalculate" class="btn btn-primary btn-large">
                         <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
                         <span data-i18n="btnCalculate">Calculate & Rank Mandis</span>
                     </button>
                 </div>
+                </form>
             </div>
 
             <!-- RESULTS CONTAINER -->
             <div id="resultsContainer" class="results-section hidden">
+                <!-- Indicative Price Disclaimer Note -->
+                <div class="results-indicative-note" id="resultsIndicativeNote" role="note">
+                    <svg class="note-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <span data-i18n="indicativePriceNote">Prices are indicative. Confirm with the mandi before dispatch.</span>
+                </div>
+
                 <!-- Best Mandi Hero Spotlight -->
                 <div id="bestMandiHero" class="best-mandi-card">
                     <!-- Populated dynamically -->
@@ -512,7 +595,10 @@
                 <!-- Export Bar -->
                 <div class="export-bar" id="exportSection">
                     <div class="results-heading-group">
-                        <h3 class="results-subheading" data-i18n="resultsTitle">Ranked Mandi Recommendations</h3>
+                        <div class="results-title-row" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <h3 class="results-subheading" data-i18n="resultsTitle">Ranked Mandi Recommendations</h3>
+                            <span class="data-source-badge" data-i18n="dataSourceBadge">Data source: Demo</span>
+                        </div>
                         <div class="mobile-scroll-hint"><span>Swipe horizontally or switch to Cards</span></div>
                     </div>
                     <div class="export-buttons">
@@ -548,9 +634,11 @@
                                 <th data-i18n="priceHeader">Auction Price</th>
                                 <th data-i18n="grossHeader">Gross Revenue</th>
                                 <th data-i18n="transportHeader">Freight Cost</th>
+                                <th data-i18n="cessHeader">APMC Cess</th>
+                                <th data-i18n="spoilageHeader">Spoilage / Pack</th>
                                 <th data-i18n="netProfitHeader">Net Profit (₹)</th>
                                 <th data-i18n="routeHeader">Recommended Route</th>
-                                <th data-i18n="actionHeader">Connect Action</th>
+                                <th data-i18n="actionHeader">Action</th>
                             </tr>
                         </thead>
                         <tbody id="mandiTableBody">
@@ -562,6 +650,12 @@
                 <!-- Responsive Card View for mobile and narrow screens -->
                 <div id="cardsViewWrapper" class="mandi-mobile-cards-grid hidden">
                     <!-- Populated in app.js -->
+                </div>
+
+                <!-- Pagination Bar (Top 15 / Show All 109) -->
+                <div id="resultsPaginationBar" class="results-pagination-bar hidden">
+                    <span id="resultsCountSummary" class="text-sm text-muted"></span>
+                    <button type="button" id="btnToggleAllMandis" class="btn btn-outline btn-sm">Show All 109 Mandis</button>
                 </div>
             </div>
         </section>
@@ -580,10 +674,10 @@
                 <!-- Connected Destination Target Banner -->
                 <div class="knapsack-dest-banner" id="knapDestBanner">
                     <div class="dest-badge">
-                        <span class="dest-pulse"></span>
-                        <span class="dest-tag">ACTIVE DISPATCH TARGET:</span>
+                        <span class="dest-pulse" aria-hidden="true"></span>
+                        <span class="dest-tag">Target APMC Mandi:</span>
                         <strong id="knapTargetMandiName" class="dest-name">Azadpur APMC (Delhi)</strong>
-                        <span id="knapTargetMandiDist" class="dest-dist-pill">2,267 km</span>
+                        <span id="knapTargetMandiDist" class="dest-dist-pill">1,348 km</span>
                     </div>
                     <div class="dest-select-group">
                         <label for="knapMandiSelect" class="dest-select-label">Change Destination:</label>
@@ -614,6 +708,8 @@
                     </div>
                 </div>
 
+                <div id="knapsackErrorAlert" class="alert alert-warning hidden" role="alert" aria-live="polite"></div>
+
                 <div class="knapsack-summary-grid">
                     <div class="knap-stat-card">
                         <span class="knap-stat-label" data-i18n="loadedWeightLabel">Total Loaded Weight</span>
@@ -631,7 +727,7 @@
 
                 <div class="selected-lots-section">
                     <div class="lots-header-row">
-                        <h4 class="subhead" data-i18n="selectedLotsTitle" style="margin-bottom:0;">Optimal Lots to Load</h4>
+                        <h3 class="subhead" data-i18n="selectedLotsTitle" style="margin-bottom:0;">Optimal Lots to Load</h3>
                         <span class="lots-badge-count" id="knapLotsCountBadge">Selected Payload</span>
                     </div>
                     <div id="knapsackLotsList" class="selected-lots-grid">
@@ -639,8 +735,8 @@
                     </div>
                     <div class="knapsack-dispatch-row">
                         <button type="button" class="btn btn-primary btn-dispatch" onclick="dispatchTruckToMap()">
-                            <span class="btn-icon">🚚</span>
-                            <span>Dispatch Payload & Trace Route on GIS Road Network ──►</span>
+                            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="14" x="3" y="6" rx="2"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>
+                            <span>Trace Payload Route on Road Map</span>
                         </button>
                     </div>
                 </div>
@@ -687,7 +783,7 @@
         <!-- ========================================== -->
         <section id="graphVisualizerSection" class="graph-section">
             <div class="section-title-wrap">
-                <span class="section-overline">Live Highway Navigation</span>
+                <span class="section-overline">Highway Navigation</span>
                 <h2 class="section-title" data-i18n="graphTitle">All-India APMC Mandi Road Map</h2>
                 <p class="section-subtitle" data-i18n="graphSubtitle">Explore wholesale mandis, connecting national highways, and real truck driving routes across India</p>
             </div>
@@ -709,8 +805,8 @@
                             <span data-i18n="btnFocusRoute">Show Driving Route</span>
                         </button>
                         <button type="button" id="btnMapPickOrigin" class="map-toggle-btn origin-pick-toggle" title="Click or tap anywhere on the map to set your farm location">
-                            <span class="btn-dot-pulsing"></span>
-                            <span>📍 Pick Farm on Map</span>
+                            <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                            <span>Pick Farm on Map</span>
                         </button>
                     </div>
 
@@ -746,14 +842,14 @@
                     <span class="legend-item"><span class="legend-dot village-dot"></span> <strong>Source Village</strong></span>
                     <span class="legend-item"><span class="legend-line route-line"></span> <strong>Recommended Route</strong></span>
                     <span class="legend-item"><span class="legend-line nh-corridor-line"></span> <strong>Highway Network</strong></span>
-                    <span class="legend-live-tag"><span class="live-dot"></span> <strong>Live Mandi Ticks</strong></span>
-                    <span class="legend-hint">💡 <em>Click any pin to inspect area & live auction rates</em></span>
+                    <span class="legend-live-tag"><span class="live-dot demo-dot" aria-hidden="true"></span> <strong>Simulated Price Ticks (Demo)</strong></span>
+                    <span class="legend-hint"><svg style="width:13px;height:13px;display:inline-block;vertical-align:-2px;color:var(--accent-mandi);margin-right:4px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><span class="font-medium">Click any pin to inspect rates & connectivity</span></span>
                 </div>
 
                 <!-- Map Picking Mode Floating Banner -->
                 <div id="mapPickingBanner" class="map-picking-banner hidden">
                     <div class="picking-banner-content">
-                        <span class="picking-pulse-icon">📍</span>
+                        <svg class="btn-svg" style="width:18px;height:18px;color:var(--accent-primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                         <span class="picking-banner-text"><strong>Map Location Mode:</strong> Click or tap anywhere across India to drop your farm origin</span>
                     </div>
                     <button type="button" id="btnCancelMapPick" class="btn-cancel-pick">Done / Exit</button>
@@ -787,32 +883,32 @@
         </section>
 
         <!-- ========================================== -->
-        <!-- SECTION 5: BENCHMARK & VIVA INSPECTOR      -->
+        <!-- SECTION 5: ENGINE PERFORMANCE & METHODOLOGY -->
         <!-- ========================================== -->
         <section id="benchmarkSection" class="benchmark-section">
             <div class="section-title-wrap">
-                <span class="section-overline">System Speed & Calculation Accuracy</span>
+                <span class="section-overline">Engine Diagnostics & Calculation Logic</span>
                 <h2 class="section-title" data-i18n="benchmarkTitle">System Speed & Calculation Accuracy</h2>
-                <p class="section-subtitle" data-i18n="benchmarkSubtitle">Live verification of sorting speed, route calculations, and computational accuracy</p>
+                <p class="section-subtitle" data-i18n="benchmarkSubtitle">Technical verification of routing methodology, market deduction logic, and sorting performance</p>
             </div>
 
             <div class="benchmark-grid">
                 <div class="bench-card">
                     <div class="bench-header">
-                        <span class="bench-tag">Current Execution</span>
-                        <h4 id="benchAlgoName" class="bench-title">QuickSort</h4>
+                        <span class="bench-tag">Diagnostics</span>
+                        <h3 id="benchAlgoName" class="bench-title">QuickSort</h3>
                     </div>
                     <div class="bench-body">
                         <div class="bench-metric">
-                            <span class="metric-label">Comparisons:</span>
+                            <span class="metric-label">Mandi comparisons:</span>
                             <span id="benchComps" class="metric-val">21</span>
                         </div>
                         <div class="bench-metric">
-                            <span class="metric-label">Swaps / Merges:</span>
+                            <span class="metric-label">Sort iterations:</span>
                             <span id="benchSwaps" class="metric-val">19 swaps</span>
                         </div>
                         <div class="bench-metric">
-                            <span class="metric-label">Execution Time:</span>
+                            <span class="metric-label">Engine latency:</span>
                             <span id="benchTime" class="metric-val">0.120 ms</span>
                         </div>
                     </div>
@@ -820,18 +916,19 @@
 
                 <div class="bench-card info-card">
                     <div class="bench-header">
-                        <span class="bench-tag">System Transparency</span>
-                        <h4 class="bench-title">How Our Calculations Help You Earn More</h4>
+                        <span class="bench-tag">Methodology</span>
+                        <h3 class="bench-title">Net Revenue & Routing Principles</h3>
                     </div>
-                    <div class="viva-bullets">
-                        <p>• <strong>Shortest Highway Routes:</strong> Finds the quickest all-weather road route to save diesel fuel and travel time.</p>
-                        <p>• <strong>Instant Profit Ranking:</strong> Compares over 100 wholesale mandis in milliseconds so you never miss high auction prices.</p>
-                        <p>• <strong>Guaranteed Fair Comparison:</strong> Balances market rates against toll and freight costs to show real take-home cash.</p>
-                        <p>• <strong>Smart Truck Payload Planner:</strong> Maximizes harvest load value within your truck's legal capacity to avoid overload fines.</p>
+                    <div class="transparency-bullets viva-bullets">
+                        <p>• <strong>Shortest Highway Corridors:</strong> Dijkstra shortest-path calculations identify primary national highways to reduce transit time and diesel consumption.</p>
+                        <p>• <strong>Instant Market Ranking:</strong> Evaluates quotes across 100+ APMC mandis in milliseconds to highlight top wholesale realization opportunities.</p>
+                        <p>• <strong data-i18n="fairComparisonLabel">Fair Comparison:</strong> <span data-i18n="fairComparisonDesc">Balances market rates against diesel freight, APMC cess, and transit spoilage or bagging costs to show estimated take-home cash.</span></p>
+                        <p>• <strong>Payload Capacity Safety:</strong> Knapsack optimization groups harvest lots to maximize net returns within legal truck payload limits.</p>
                     </div>
                 </div>
             </div>
         </section>
+    </div>
     </main>
 
     <!-- ========================================== -->
@@ -847,23 +944,50 @@
                     </svg>
                 </div>
                 <div>
-                    <h4>Kisan Mandi Connect (किसान मंडी कनेक्ट)</h4>
-                    <p class="text-xs text-muted">College Mini Project in Core Java & Web Technologies • All image assets are royalty-free & non-copyright</p>
+                    <p class="footer-brand-name"><strong>Sahi Mandi (सही मंडी)</strong></p>
+                    <p class="text-xs text-muted">APMC Logistics, Route Optimization &amp; Profit Decision Support • Illustrative Demo Data</p>
                 </div>
             </div>
+            <nav class="footer-links" aria-label="About and Legal Information">
+                <button type="button" class="footer-link-btn" data-legal-tab="about">About</button>
+                <button type="button" class="footer-link-btn" data-legal-tab="privacy">Privacy Policy</button>
+                <button type="button" class="footer-link-btn" data-legal-tab="terms">Terms of Service</button>
+                <button type="button" class="footer-link-btn" data-legal-tab="contact">Contact</button>
+            </nav>
             <div class="footer-note">
                 <p>Designed for Indian Farmers with Support for English + 12 Indian Regional Languages.</p>
             </div>
         </div>
     </footer>
 
+    <!-- ========================================== -->
+    <!-- LEGAL, TRUST & ABOUT MODAL                 -->
+    <!-- ========================================== -->
+    <div id="infoLegalModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+        <div class="modal-card legal-modal-card">
+            <div class="legal-modal-top">
+                <h2 id="infoModalTitle" class="legal-modal-title">About Sahi Mandi</h2>
+                <button type="button" id="closeLegalModalBtn" class="tooltip-close-btn legal-close-btn" aria-label="Close Dialog">✕</button>
+            </div>
+            <div class="legal-tabs" role="tablist" aria-label="Information Sections">
+                <button type="button" class="legal-tab-btn active" role="tab" aria-selected="true" data-legal-tab="about">About</button>
+                <button type="button" class="legal-tab-btn" role="tab" aria-selected="false" data-legal-tab="privacy">Privacy Policy</button>
+                <button type="button" class="legal-tab-btn" role="tab" aria-selected="false" data-legal-tab="terms">Terms of Service</button>
+                <button type="button" class="legal-tab-btn" role="tab" aria-selected="false" data-legal-tab="contact">Contact</button>
+            </div>
+            <div id="legalModalBody" class="legal-modal-body">
+                <!-- Populated dynamically in app.js -->
+            </div>
+        </div>
+    </div>
+
     <!-- Modern Floating Notification Toast Container -->
     <div id="kisanToastContainer" class="kisan-toast-container"></div>
 
     <!-- Scripts -->
     <!-- Leaflet JS for Real India Map -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="i18n.js"></script>
-    <script src="app.js?v=20261024_userloc"></script>
+    <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script defer src="i18n.js?v=20261216v2"></script>
+    <script defer src="app.js?v=20261216v2"></script>
 </body>
 </html>
