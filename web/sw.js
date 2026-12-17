@@ -1,11 +1,11 @@
-const CACHE_NAME = 'sahi-mandi-shell-v20261217v1';
+const CACHE_NAME = 'sahi-mandi-shell-v20261217v2';
 const CORE_ASSETS = [
     './',
     'index.html',
     'theme-init.js?v=20261217v1',
-    'style.css?v=20261217v1',
-    'app.js?v=20261217v1',
-    'i18n.js?v=20261217v1',
+    'style.css?v=20261217v2',
+    'app.js?v=20261217v2',
+    'i18n.js?v=20261217v2',
     'vendor/MarkerCluster.css',
     'vendor/MarkerCluster.Default.css',
     'vendor/leaflet.markercluster.js',

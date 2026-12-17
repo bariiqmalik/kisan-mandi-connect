@@ -190,7 +190,18 @@ const TRANSLATIONS = {
         "showAllBtn": "Show All",
         "showLessBtn": "Show Top 12",
         "staleResultsNotice": "Harvest inputs changed or invalid — showing previous estimates. Enter 1–1,000 qtl and recalculate.",
-        "extraTripNotice": "Note: Harvest exceeds vehicle capacity — plan extra trips or pick a larger truck in the Truck Load Planner."
+        "extraTripNotice": "Note: Harvest exceeds vehicle capacity — plan extra trips or pick a larger truck in the Truck Load Planner.",
+        "heroCapMandis": "100+ APMC Mandis",
+        "heroCapRoutes": "Highway Routing (Dijkstra)",
+        "heroCapFreight": "Freight & Spoilage Deductions",
+        "heroCapKnap": "Truck Payload Planner",
+        "btnShareSummary": "Share Summary",
+        "shortDistLbl": "Shortest Distance:",
+        "tripSing": "trip",
+        "tripPlur": "trips",
+        "lotSing": "Lot",
+        "lotPlur": "Lots",
+        "loadedSuffix": "Loaded"
     },
     "hi": {
         "appTitle": "सही मंडी",
@@ -1288,52 +1299,136 @@ const TRANSLATIONS = {
 
 const EXTRA_TRANSLATIONS = {
     hi: {
-        darkModeBtn: "डार्क मोड",
-        lightModeBtn: "लाइट मोड",
+        darkModeBtn: "डार्क मोड", lightModeBtn: "लाइट मोड",
         qtyErrorInvalid: "कृपया 1 से 1,000 क्विंटल के बीच सही फसल मात्रा दर्ज करें।",
-        legalAbout: "हमारे बारे में",
-        legalPrivacy: "गोपनीयता नीति",
-        legalTerms: "सेवा की शर्तें",
-        legalContact: "संपर्क",
-        diagnosticsOverline: "इंजन डायग्नोस्टिक्स एवं गणना तर्क",
-        diagnosticsTag: "डायग्नोस्टिक्स",
-        mapSearchPlaceholder: "109 मंडियां खोजें...",
-        showAllBtn: "सभी दिखाएं",
-        showLessBtn: "शीर्ष 12 दिखाएं",
+        legalAbout: "हमारे बारे में", legalPrivacy: "गोपनीयता नीति", legalTerms: "सेवा की शर्तें", legalContact: "संपर्क",
+        diagnosticsOverline: "इंजन डायग्नोस्टिक्स एवं गणना तर्क", diagnosticsTag: "डायग्नोस्टिक्स",
+        mapSearchPlaceholder: "109 मंडियां खोजें...", showAllBtn: "सभी दिखाएं", showLessBtn: "शीर्ष 12 दिखाएं",
         staleResultsNotice: "फसल विवरण बदल गया है — पिछले अनुमान दिख रहे हैं। सही मात्रा (1–1,000 क्विंटल) दर्ज कर पुनः गणना करें।",
-        extraTripNotice: "नोट: फसल मात्रा वाहन क्षमता से अधिक है — अतिरिक्त चक्कर या बड़ा ट्रक चुनें।"
+        extraTripNotice: "नोट: फसल मात्रा वाहन क्षमता से अधिक है — अतिरिक्त चक्कर या बड़ा ट्रक चुनें।",
+        heroCapMandis: "100+ एपीएमसी मंडियां", heroCapRoutes: "हाईवे रूटिंग", heroCapFreight: "किराया व खराबी कटौती", heroCapKnap: "ट्रक लोड प्लानर",
+        btnShareSummary: "सारांश साझा करें", shortDistLbl: "न्यूनतम दूरी:", tripSing: "फेरा", tripPlur: "फेरे", lotSing: "लॉट", lotPlur: "लॉट", loadedSuffix: "लोड"
     },
     mr: {
-        darkModeBtn: "डार्क मोड",
-        lightModeBtn: "लाइट मोड",
+        darkModeBtn: "डार्क मोड", lightModeBtn: "लाइट मोड",
         qtyErrorInvalid: "कृपया 1 ते 1,000 क्विंटल दरम्यान योग्य पीक प्रमाण प्रविष्ट करा.",
-        legalAbout: "आमच्याबद्दल",
-        legalPrivacy: "गोपनीयता धोरण",
-        legalTerms: "सेवा अटी",
-        legalContact: "संपर्क",
-        diagnosticsOverline: "इंजिन निदान आणि गणना तर्क",
-        diagnosticsTag: "निदान",
-        mapSearchPlaceholder: "109 मंड्या शोधा...",
-        showAllBtn: "सर्व पहा",
-        showLessBtn: "शीर्ष 12 पहा",
+        legalAbout: "आमच्याबद्दल", legalPrivacy: "गोपनीयता धोरण", legalTerms: "सेवा अटी", legalContact: "संपर्क",
+        diagnosticsOverline: "इंजिन निदान आणि गणना तर्क", diagnosticsTag: "निदान",
+        mapSearchPlaceholder: "109 मंड्या शोधा...", showAllBtn: "सर्व पहा", showLessBtn: "शीर्ष 12 पहा",
         staleResultsNotice: "पीक तपशील बदलला आहे — मागील अंदाज दिसत आहेत. 1–1,000 क्विंटल प्रविष्ट करून पुन्हा मोजा.",
-        extraTripNotice: "टीप: पीक वाहन क्षमतेपेक्षा जास्त आहे — अतिरिक्त फेऱ्या किंवा मोठा ट्रक निवडा."
+        extraTripNotice: "टीप: पीक वाहन क्षमतेपेक्षा जास्त आहे — अतिरिक्त फेऱ्या किंवा मोठा ट्रक निवडा.",
+        heroCapMandis: "100+ कृषी उत्पन्न बाजार", heroCapRoutes: "महामार्ग मार्ग", heroCapFreight: "भाडे व घट वजावट", heroCapKnap: "ट्रक लोड नियोजक",
+        btnShareSummary: "सारांश शेअर करा", shortDistLbl: "किमान अंतर:", tripSing: "फेरी", tripPlur: "फेऱ्या", lotSing: "लॉट", lotPlur: "लॉट", loadedSuffix: "लोड"
+    },
+    pa: {
+        darkModeBtn: "ਡਾਰਕ ਮੋਡ", lightModeBtn: "ਲਾਈਟ ਮੋਡ",
+        qtyErrorInvalid: "ਕਿਰਪਾ ਕਰਕੇ 1 ਤੋਂ 1,000 ਕੁਇੰਟਲ ਦੇ ਵਿਚਕਾਰ ਸਹੀ ਮਾਤਰਾ ਦਰਜ ਕਰੋ।",
+        legalAbout: "ਸਾਡੇ ਬਾਰੇ", legalPrivacy: "ਗੋਪਨੀਯਤਾ ਨੀਤੀ", legalTerms: "ਸੇਵਾ ਦੀਆਂ ਸ਼ਰਤਾਂ", legalContact: "ਸੰਪਰਕ",
+        diagnosticsOverline: "ਇੰਜਣ ਜਾਂਚ ਅਤੇ ਗਣਨਾ ਤਰਕ", diagnosticsTag: "ਡਾਇਗਨੌਸਟਿਕਸ",
+        mapSearchPlaceholder: "109 ਮੰਡੀਆਂ ਖੋਜੋ...", showAllBtn: "ਸਭ ਦਿਖਾਓ", showLessBtn: "ਚੋਟੀ ਦੇ 12 ਦਿਖਾਓ",
+        staleResultsNotice: "ਵੇਰਵੇ ਬਦਲ ਗਏ ਹਨ — ਪਿਛਲੇ ਅੰਦਾਜ਼ੇ ਦਿਖ ਰਹੇ ਹਨ। 1–1,000 ਦਰਜ ਕਰਕੇ ਦੁਬਾਰਾ ਗਣਨਾ ਕਰੋ।",
+        extraTripNotice: "ਨੋਟ: ਫ਼ਸਲ ਵਾਹਨ ਸਮਰੱਥਾ ਤੋਂ ਵੱਧ ਹੈ — ਵਾਧੂ ਗੇੜੇ ਜਾਂ ਵੱਡਾ ਟਰੱਕ ਚੁਣੋ।",
+        heroCapMandis: "100+ APMC ਮੰਡੀਆਂ", heroCapRoutes: "ਹਾਈਵੇ ਰੂਟਿੰਗ", heroCapFreight: "ਭਾੜਾ ਅਤੇ ਨੁਕਸਾਨ ਕਟੌਤੀ", heroCapKnap: "ਟਰੱਕ ਲੋਡ ਪਲਾਨਰ",
+        btnShareSummary: "ਸਾਰ ਸਾਂਝਾ ਕਰੋ", shortDistLbl: "ਘੱਟੋ-ਘੱਟ ਦੂਰੀ:", tripSing: "ਗੇੜਾ", tripPlur: "ਗੇੜੇ", lotSing: "ਲੌਟ", lotPlur: "ਲੌਟ", loadedSuffix: "ਲੋਡ"
+    },
+    gu: {
+        darkModeBtn: "ડાર્ક મોડ", lightModeBtn: "લાઇટ મોડ",
+        qtyErrorInvalid: "કૃપા કરીને 1 થી 1,000 ક્વિન્ટલ વચ્ચે યોગ્ય જથ્થો દાખલ કરો.",
+        legalAbout: "અમારા વિશે", legalPrivacy: "ગોપનીયતા નીતિ", legalTerms: "સેવાની શરતો", legalContact: "સંપર્ક",
+        diagnosticsOverline: "એન્જિન ડાયગ્નોસ્ટિક્સ અને ગણતરી તર્ક", diagnosticsTag: "ડાયગ્નોસ્ટિક્સ",
+        mapSearchPlaceholder: "109 મંડીઓ શોધો...", showAllBtn: "બધું બતાવો", showLessBtn: "ટોચની 12 બતાવો",
+        staleResultsNotice: "વિગતો બદલાઈ છે — અગાઉનો અંદાજ દેખાય છે. 1–1,000 ક્વિન્ટલ દાખલ કરી ફરી ગણતરી કરો.",
+        extraTripNotice: "નોંધ: પાક વાહન ક્ષમતા કરતાં વધુ છે — વધારાના ફેરા અથવા મોટો ટ્રક પસંદ કરો.",
+        heroCapMandis: "100+ APMC મંડીઓ", heroCapRoutes: "હાઇવે રૂટિંગ", heroCapFreight: "ભાડું અને બગાડ બાદ", heroCapKnap: "ટ્રક લોડ પ્લાનર",
+        btnShareSummary: "સારાંશ શેર કરો", shortDistLbl: "સૌથી ટૂંકું અંતર:", tripSing: "ફેરો", tripPlur: "ફેરા", lotSing: "લોટ", lotPlur: "લોટ", loadedSuffix: "લોડ"
+    },
+    bn: {
+        darkModeBtn: "ডার্ক মোড", lightModeBtn: "লাইট মোড",
+        qtyErrorInvalid: "দয়া করে ১ থেকে ১,০০০ কুইন্টালের মধ্যে সঠিক পরিমাণ লিখুন।",
+        legalAbout: "আমাদের সম্পর্কে", legalPrivacy: "গোপনীয়তা নীতি", legalTerms: "পরিষেবার শর্তাবলী", legalContact: "যোগাযোগ",
+        diagnosticsOverline: "ইঞ্জিন ডায়াগনস্টিকস ও হিসাব যুক্তি", diagnosticsTag: "ডায়াগনস্টিকস",
+        mapSearchPlaceholder: "১০৯টি মান্ডি খুঁজুন...", showAllBtn: "সব দেখুন", showLessBtn: "শীর্ষ ১২ দেখুন",
+        staleResultsNotice: "তথ্য পরিবর্তিত হয়েছে — আগের অনুমান দেখাচ্ছে। ১–১,০০০ কুইন্টাল দিয়ে পুনরায় হিসাব করুন।",
+        extraTripNotice: "দ্রষ্টব্য: ফসল গাড়ির ক্ষমতার চেয়ে বেশি — অতিরিক্ত ট্রিপ বা বড় ট্রাক বেছে নিন।",
+        heroCapMandis: "১০০+ APMC মান্ডি", heroCapRoutes: "হাইওয়ে রুট", heroCapFreight: "ভাড়া ও ক্ষয়ক্ষতি বাদ", heroCapKnap: "ট্রাক লোড প্ল্যানার",
+        btnShareSummary: "সারসংক্ষেপ শেয়ার", shortDistLbl: "ন্যূনতম দূরত্ব:", tripSing: "ট্রিপ", tripPlur: "ট্রিপ", lotSing: "লট", lotPlur: "লট", loadedSuffix: "লোড"
+    },
+    ta: {
+        darkModeBtn: "இருள் பயன்முறை", lightModeBtn: "ஒளி பயன்முறை",
+        qtyErrorInvalid: "1 முதல் 1,000 குவிண்டால் வரை சரியான அளவை உள்ளிடவும்.",
+        legalAbout: "எங்களைப் பற்றி", legalPrivacy: "தனியுரிமைக் கொள்கை", legalTerms: "சேவை விதிமுறைகள்", legalContact: "தொடர்புக்கு",
+        diagnosticsOverline: "என்ஜின் கண்டறிதல் & கணக்கீட்டு தர்க்கம்", diagnosticsTag: "கண்டறிதல்",
+        mapSearchPlaceholder: "109 மண்டிகளைத் தேடு...", showAllBtn: "அனைத்தும் காட்டு", showLessBtn: "முதல் 12 காட்டு",
+        staleResultsNotice: "விவரங்கள் மாறிவிட்டன — முந்தைய மதிப்பீடு காட்டப்படுகிறது. 1–1,000 குவிண்டால் உள்ளிட்டு மீண்டும் கணக்கிடவும்.",
+        extraTripNotice: "குறிப்பு: அளவு வாகனத் திறனை விட அதிகம் — கூடுதல் நடை அல்லது பெரிய லாரி தேர்வு செய்யவும்.",
+        heroCapMandis: "100+ APMC மண்டிகள்", heroCapRoutes: "நெடுஞ்சாலை வழித்தடம்", heroCapFreight: "வாடகை & இழப்பு கழிவு", heroCapKnap: "லாரி சுமை திட்டமிடல்",
+        btnShareSummary: "சுருக்கத்தைப் பகிர்", shortDistLbl: "குறைந்த தூரம்:", tripSing: "நடை", tripPlur: "நடைகள்", lotSing: "தொகுதி", lotPlur: "தொகுதிகள்", loadedSuffix: "ஏற்றப்பட்டது"
+    },
+    te: {
+        darkModeBtn: "డార్క్ మోడ్", lightModeBtn: "లైట్ మోడ్",
+        qtyErrorInvalid: "దయచేసి 1 నుండి 1,000 క్వింటాళ్ల మధ్య సరైన పరిమాణాన్ని నమోదు చేయండి.",
+        legalAbout: "మా గురించి", legalPrivacy: "గోప్యతా విధానం", legalTerms: "సేవా నిబంధనలు", legalContact: "సంప్రదించండి",
+        diagnosticsOverline: "ఇంజిన్ డయాగ్నోస్టిక్స్ & గణన తర్కం", diagnosticsTag: "డయాగ్నోస్టిక్స్",
+        mapSearchPlaceholder: "109 మండీలను వెతకండి...", showAllBtn: "అన్నీ చూపించు", showLessBtn: "టాప్ 12 చూపించు",
+        staleResultsNotice: "వివరాలు మారాయి — మునుపటి అంచనా చూపబడుతోంది. 1–1,000 నమోదు చేసి మళ్లీ లెక్కించండి.",
+        extraTripNotice: "గమనిక: పంట వాహన సామర్థ్యాన్ని మించింది — అదనపు ట్రిప్పులు లేదా పెద్ద ట్రక్ ఎంచుకోండి.",
+        heroCapMandis: "100+ APMC మండీలు", heroCapRoutes: "హైవే రూటింగ్", heroCapFreight: "రవాణా & నష్టం తగ్గింపు", heroCapKnap: "ట్రక్ లోడ్ ప్లానర్",
+        btnShareSummary: "సారాంశాన్ని షేర్ చేయి", shortDistLbl: "కనిష్ట దూరం:", tripSing: "ట్రిప్", tripPlur: "ట్రిప్పులు", lotSing: "లాట్", lotPlur: "లాట్లు", loadedSuffix: "లోడ్ అయింది"
+    },
+    kn: {
+        darkModeBtn: "ಡಾರ್ಕ್ ಮೋಡ್", lightModeBtn: "ಲೈಟ್ ಮೋಡ್",
+        qtyErrorInvalid: "ದಯವಿಟ್ಟು 1 ರಿಂದ 1,000 ಕ್ವಿಂಟಾಲ್ ನಡುವೆ ಸರಿಯಾದ ಪ್ರಮಾಣವನ್ನು ನಮೂದಿಸಿ.",
+        legalAbout: "ನಮ್ಮ ಬಗ್ಗೆ", legalPrivacy: "ಗೌಪ್ಯತಾ ನೀತಿ", legalTerms: "ಸೇವಾ ನಿಯಮಗಳು", legalContact: "ಸಂಪರ್ಕಿಸಿ",
+        diagnosticsOverline: "ಎಂಜಿನ್ ರೋಗನಿರ್ಣಯ ಮತ್ತು ಲೆಕ್ಕಾಚಾರ", diagnosticsTag: "ಡಯಾಗ್ನೋಸ್ಟಿಕ್ಸ್",
+        mapSearchPlaceholder: "109 ಮಂಡಿಗಳನ್ನು ಹುಡುಕಿ...", showAllBtn: "ಎಲ್ಲಾ ತೋರಿಸಿ", showLessBtn: "ಟಾಪ್ 12 ತೋರಿಸಿ",
+        staleResultsNotice: "ವಿವರಗಳು ಬದಲಾಗಿವೆ — ಹಿಂದಿನ ಅಂದಾಜು ತೋರಿಸಲಾಗುತ್ತಿದೆ. 1–1,000 ನಮೂದಿಸಿ ಮತ್ತೆ ಲೆಕ್ಕಹಾಕಿ.",
+        extraTripNotice: "ಗಮನಿಸಿ: ಬೆಳೆ ವಾಹನ ಸಾಮರ್ಥ್ಯ ಮೀರಿದೆ — ಹೆಚ್ಚುವರಿ ಟ್ರಿಪ್ ಅಥವಾ ದೊಡ್ಡ ಟ್ರಕ್ ಆಯ್ಕೆಮಾಡಿ.",
+        heroCapMandis: "100+ APMC ಮಂಡಿಗಳು", heroCapRoutes: "ಹೆದ್ದಾರಿ ಮಾರ್ಗ", heroCapFreight: "ಸಾಗಣೆ ಮತ್ತು ಹಾನಿ ಕಡಿತ", heroCapKnap: "ಟ್ರಕ್ ಲೋಡ್ ಯೋಜಕ",
+        btnShareSummary: "ಸಾರಾಂಶ ಹಂಚಿಕೊಳ್ಳಿ", shortDistLbl: "ಕನಿಷ್ಠ ದೂರ:", tripSing: "ಟ್ರಿಪ್", tripPlur: "ಟ್ರಿಪ್‌ಗಳು", lotSing: "ಲಾಟ್", lotPlur: "ಲಾಟ್‌ಗಳು", loadedSuffix: "ಲೋಡ್ ಆಗಿದೆ"
+    },
+    ml: {
+        darkModeBtn: "ഡാർക്ക് മോഡ്", lightModeBtn: "ലൈറ്റ് മോഡ്",
+        qtyErrorInvalid: "1 മുതൽ 1,000 ക്വിന്റൽ വരെ സാധുവായ അളവ് നൽകുക.",
+        legalAbout: "ഞങ്ങളെക്കുറിച്ച്", legalPrivacy: "സ്വകാര്യതാ നയം", legalTerms: "സേവന നിബന്ധനകൾ", legalContact: "ബന്ധപ്പെടുക",
+        diagnosticsOverline: "എഞ്ചിൻ ഡയഗ്നോസ്റ്റിക്സ് & കണക്കുകൂട്ടൽ", diagnosticsTag: "ഡയഗ്നോസ്റ്റിക്സ്",
+        mapSearchPlaceholder: "109 മണ്ഡികൾ തിരയുക...", showAllBtn: "എല്ലാം കാണിക്കുക", showLessBtn: "ആദ്യ 12 കാണിക്കുക",
+        staleResultsNotice: "വിവരങ്ങൾ മാറിയിരിക്കുന്നു — പഴയ കണക്ക് കാണിക്കുന്നു. 1–1,000 നൽകി വീണ്ടും കണക്കാക്കുക.",
+        extraTripNotice: "കുറിപ്പ്: വിളവ് വാഹന ശേഷിയെക്കാൾ കൂടുതലാണ് — അധിക ട്രിപ്പുകൾ അല്ലെങ്കിൽ വലിയ ട്രക്ക് തിരഞ്ഞെടുക്കുക.",
+        heroCapMandis: "100+ APMC മണ്ഡികൾ", heroCapRoutes: "ഹൈവേ റൂട്ടിംഗ്", heroCapFreight: "വാടക & നഷ്ടം കുറയ്ക്കൽ", heroCapKnap: "ട്രക്ക് ലോഡ് പ്ലാനർ",
+        btnShareSummary: "സംഗ്രഹം പങ്കിടുക", shortDistLbl: "ഏറ്റവും കുറഞ്ഞ ദൂരം:", tripSing: "ട്രിപ്പ്", tripPlur: "ട്രിപ്പുകൾ", lotSing: "ലോട്ട്", lotPlur: "ലോട്ടുകൾ", loadedSuffix: "ലോഡ് ചെയ്തു"
+    },
+    or: {
+        darkModeBtn: "ଡାର୍କ ମୋଡ୍", lightModeBtn: "ଲାଇଟ୍ ମୋଡ୍",
+        qtyErrorInvalid: "ଦୟାକରି 1 ରୁ 1,000 କ୍ୱିଣ୍ଟାଲ୍ ମଧ୍ୟରେ ସଠିକ୍ ପରିମାଣ ଦିଅନ୍ତୁ।",
+        legalAbout: "ଆମ ବିଷୟରେ", legalPrivacy: "ଗୋପନୀୟତା ନୀତି", legalTerms: "ସେବା ସର୍ତ୍ତାବଳୀ", legalContact: "ଯୋଗାଯୋଗ",
+        diagnosticsOverline: "ଇଞ୍ଜିନ୍ ଡାଏଗ୍ନୋଷ୍ଟିକ୍ସ ଏବଂ ହିସାବ ତର୍କ", diagnosticsTag: "ଡାଏଗ୍ନୋଷ୍ଟିକ୍ସ",
+        mapSearchPlaceholder: "109 ମଣ୍ଡି ଖୋଜନ୍ତୁ...", showAllBtn: "ସବୁ ଦେଖାନ୍ତୁ", showLessBtn: "ଶୀର୍ଷ 12 ଦେଖାନ୍ତୁ",
+        staleResultsNotice: "ତଥ୍ୟ ବଦଳିଛି — ପୂର୍ବ ଅଟକଳ ଦେଖାଯାଉଛି। 1–1,000 ଦେଇ ପୁନଃ ଗଣନା କରନ୍ତୁ।",
+        extraTripNotice: "ଟିପ୍ପଣୀ: ଫସଲ ଗାଡ଼ି କ୍ଷମତାରୁ ଅଧିକ — ଅତିରିକ୍ତ ଟ୍ରିପ୍ କିମ୍ବା ବଡ଼ ଟ୍ରକ୍ ବାଛନ୍ତୁ।",
+        heroCapMandis: "100+ APMC ମଣ୍ଡି", heroCapRoutes: "ହାଇୱେ ରୁଟିଂ", heroCapFreight: "ଭଡ଼ା ଓ କ୍ଷତି କାଟ", heroCapKnap: "ଟ୍ରକ୍ ଲୋଡ୍ ପ୍ଲାନର୍",
+        btnShareSummary: "ସାରାଂଶ ସେୟାର କରନ୍ତୁ", shortDistLbl: "ସର୍ବନିମ୍ନ ଦୂରତା:", tripSing: "ଟ୍ରିପ୍", tripPlur: "ଟ୍ରିପ୍", lotSing: "ଲଟ୍", lotPlur: "ଲଟ୍", loadedSuffix: "ଲୋଡ୍"
+    },
+    as: {
+        darkModeBtn: "ডাৰ্ক ম'ড", lightModeBtn: "লাইট ম'ড",
+        qtyErrorInvalid: "অনুগ্ৰহ কৰি ১ ৰ পৰা ১,০০০ কুইণ্টলৰ ভিতৰত সঠিক পৰিমাণ দিয়ক।",
+        legalAbout: "আমাৰ বিষয়ে", legalPrivacy: "গোপনীয়তা নীতি", legalTerms: "সেৱাৰ চৰ্তাৱলী", legalContact: "যোগাযোগ",
+        diagnosticsOverline: "ইঞ্জিন ডায়েগনষ্টিকছ আৰু গণনা যুক্তি", diagnosticsTag: "ডায়েগনষ্টিকছ",
+        mapSearchPlaceholder: "১০৯ খন বজাৰ বিচাৰক...", showAllBtn: "সকলো চাওক", showLessBtn: "শীৰ্ষ ১২ চাওক",
+        staleResultsNotice: "তথ্য সলনি হৈছে — পূৰ্বৰ আনুমানিক ফল দেখা গৈছে। ১–১,০০০ দি পুনৰ গণনা কৰক।",
+        extraTripNotice: "টোকা: শস্য গাড়ীৰ ক্ষমতাতকৈ বেছি — অতিৰিক্ত ট্ৰিপ বা ডাঙৰ ট্ৰাক বাছনি কৰক।",
+        heroCapMandis: "১০০+ APMC মণ্ডি", heroCapRoutes: "ঘাইপথ ৰুট", heroCapFreight: "ভাড়া আৰু লোকচান কৰ্তন", heroCapKnap: "ট্ৰাক ল'ড প্লেনাৰ",
+        btnShareSummary: "সাৰাংশ শ্বেয়াৰ কৰক", shortDistLbl: "সৰ্বনিম্ন দূৰত্ব:", tripSing: "ট্ৰিপ", tripPlur: "ট্ৰিপ", lotSing: "লট", lotPlur: "লট", loadedSuffix: "ল'ড"
     },
     ur: {
-        darkModeBtn: "ڈارک موڈ",
-        lightModeBtn: "لائٹ موڈ",
+        darkModeBtn: "ڈارک موڈ", lightModeBtn: "لائٹ موڈ",
         qtyErrorInvalid: "براہ کرم 1 سے 1,000 کوئنٹل کے درمیان درست مقدار درج کریں۔",
-        legalAbout: "ہمارے بارے میں",
-        legalPrivacy: "رازداری کی پالیسی",
-        legalTerms: "سروس کی شرائط",
-        legalContact: "رابطہ کریں",
-        diagnosticsOverline: "انجن تشخیص اور حساب کا منطق",
-        diagnosticsTag: "تشخیص",
-        mapSearchPlaceholder: "109 منڈیاں تلاش کریں...",
-        showAllBtn: "سب دکھائیں",
-        showLessBtn: "بہترین 12 دکھائیں",
+        legalAbout: "ہمارے بارے میں", legalPrivacy: "رازداری کی پالیسی", legalTerms: "سروس کی شرائط", legalContact: "رابطہ کریں",
+        diagnosticsOverline: "انجن تشخیص اور حساب کا منطق", diagnosticsTag: "تشخیص",
+        mapSearchPlaceholder: "109 منڈیاں تلاش کریں...", showAllBtn: "سب دکھائیں", showLessBtn: "بہترین 12 دکھائیں",
         staleResultsNotice: "تفصیلات تبدیل ہوگئیں — پچھلے اندازے دکھائے جا رہے ہیں۔ درست مقدار (1–1,000) درج کر کے دوبارہ حساب کریں۔",
-        extraTripNotice: "نوٹ: فصل گاڑی کی گنجائش سے زیادہ ہے — اضافی چکر یا بڑا ٹرک منتخب کریں۔"
+        extraTripNotice: "نوٹ: فصل گاڑی کی گنجائش سے زیادہ ہے — اضافی چکر یا بڑا ٹرک منتخب کریں۔",
+        heroCapMandis: "100+ اے پی ایم سی منڈیاں", heroCapRoutes: "ہائی وے روٹنگ", heroCapFreight: "کرایہ و نقصان کی کٹوتی", heroCapKnap: "ٹرک لوڈ پلانر",
+        btnShareSummary: "خلاصہ شیئر کریں", shortDistLbl: "مختصر ترین فاصلہ:", tripSing: "چکر", tripPlur: "چکر", lotSing: "لاٹ", lotPlur: "لاٹس", loadedSuffix: "لوڈ"
     }
 };
 
@@ -1392,7 +1487,7 @@ function applyTranslations() {
         terms: 'legalTerms',
         contact: 'legalContact'
     };
-    document.querySelectorAll('.footer-link-btn[data-legal-tab]').forEach(btn => {
+    document.querySelectorAll('.footer-link-btn[data-legal-tab], .legal-tab-btn[data-legal-tab]').forEach(btn => {
         const tab = btn.getAttribute('data-legal-tab');
         if (legalKeyMap[tab]) btn.textContent = t(legalKeyMap[tab]);
     });

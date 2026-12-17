@@ -471,10 +471,15 @@ function escapeHtml(str) {
 function showToast(message, type = 'info') {
     const container = document.getElementById('kisanToastContainer');
     if (!container) return;
+    while (container.children.length >= 2) {
+        container.firstElementChild.remove();
+    }
+    const rawMsg = String(message ?? '');
+    const safeMsg = rawMsg.length > 140 ? rawMsg.slice(0, 137) + '...' : rawMsg;
     const toast = document.createElement('div');
     toast.className = `kisan-toast ${type}`;
     const icon = type === 'success' ? '✅' : type === 'warning' ? '⚠️' : '📍';
-    toast.innerHTML = `<span>${icon}</span> <span>${escapeHtml(message)}</span>`;
+    toast.innerHTML = `<span>${icon}</span> <span>${escapeHtml(safeMsg)}</span>`;
     container.appendChild(toast);
     setTimeout(() => {
         toast.classList.add('toast-fade-out');
@@ -710,7 +715,7 @@ let modalReturnFocusEl = null;
 
 function setBackgroundPageInert(isInert) {
     if (!('inert' in HTMLElement.prototype)) return;
-    document.querySelectorAll('body > header, body > section, body > main, body > footer, .ticker-bar').forEach(el => {
+    document.querySelectorAll('body > header, body > section, body > main, body > footer, .live-ticker-bar').forEach(el => {
         el.inert = isInert;
     });
 }
@@ -767,7 +772,7 @@ async function resolveLocationQuery(rawQuery, options = {}) {
     const query = (rawQuery || '').trim();
     if (!query) return { ok: false, reason: 'empty' };
 
-    if (/[<>]/.test(query) || /^(https?:|javascript:)/i.test(query) || !/[\p{L}\p{N}]/u.test(query)) {
+    if (query.length < 2 || query.length > 100 || /[<>"';]/.test(query) || /^(https?:|javascript:)/i.test(query) || !/[\p{L}\p{N}]/u.test(query)) {
         return { ok: false, reason: 'invalid', query };
     }
 
@@ -1039,7 +1044,9 @@ function initLocationAutocomplete() {
                 } else if (res.reason === 'empty') {
                     showToast('Please enter a village, city, or district name.', 'warning');
                 } else {
-                    showToast(`No matching road node found for "${inputEl.value.trim()}". Select a suggestion, use GPS, or pick on the map.`, 'warning');
+                    const qRaw = inputEl.value.trim();
+                    const qPreview = qRaw.length > 36 ? qRaw.slice(0, 33) + '...' : qRaw;
+                    showToast(`No matching road node found for "${qPreview}". Select a suggestion, use GPS, or pick on the map.`, 'warning');
                 }
             } else if (e.key === 'Escape') {
                 dropdownEl.classList.add('hidden');
@@ -1634,71 +1641,7 @@ function handcraftedMergeSort(arr) {
 }
 
 // ==========================================
-// 4. HANDCRAFTED TOP-K MIN-HEAP
-// ==========================================
-
-class TopKHeap {
-    constructor(k) {
-        this.k = k;
-        this.heap = [];
-    }
-
-    insert(item) {
-        if (this.heap.length < this.k) {
-            this.heap.push(item);
-            this.heapifyUp(this.heap.length - 1);
-        } else if (item.netProfit > this.heap[0].netProfit) {
-            this.heap[0] = item;
-            this.heapifyDown(0);
-        }
-    }
-
-    heapifyUp(idx) {
-        while (idx > 0) {
-            const parent = Math.floor((idx - 1) / 2);
-            if (this.heap[idx].netProfit < this.heap[parent].netProfit) {
-                const temp = this.heap[idx];
-                this.heap[idx] = this.heap[parent];
-                this.heap[parent] = temp;
-                idx = parent;
-            } else break;
-        }
-    }
-
-    heapifyDown(idx) {
-        const len = this.heap.length;
-        while (idx < len) {
-            let smallest = idx;
-            const left = 2 * idx + 1;
-            const right = 2 * idx + 2;
-
-            if (left < len && this.heap[left].netProfit < this.heap[smallest].netProfit) {
-                smallest = left;
-            }
-            if (right < len && this.heap[right].netProfit < this.heap[smallest].netProfit) {
-                smallest = right;
-            }
-
-            if (smallest !== idx) {
-                const temp = this.heap[idx];
-                this.heap[idx] = this.heap[smallest];
-                this.heap[smallest] = temp;
-                idx = smallest;
-            } else break;
-        }
-    }
-
-    getSortedTopK() {
-        // Extract in descending order
-        const copy = [...this.heap];
-        copy.sort((a, b) => b.netProfit - a.netProfit);
-        copy.forEach((item, idx) => item.rank = idx + 1);
-        return copy;
-    }
-}
-
-// ==========================================
-// 5. HANDCRAFTED BINARY SEARCH TREE (BST)
+// 4. HANDCRAFTED BINARY SEARCH TREE (BST)
 // ==========================================
 
 class PriceBSTNode {
@@ -2196,7 +2139,7 @@ function renderBestAndInsight(results) {
     const realizationPct = best.grossRevenue > 0 ? ((best.netProfit / best.grossRevenue) * 100).toFixed(1) : 0;
     const handlingLabel = best.crop.category === 'GRAIN' ? 'Bagging Cost' : 'Spoilage Loss';
     const cessPctStr = (best.mandi.cess * 100).toFixed(1);
-    const tripsLabel = `${best.trips} ${best.trips > 1 ? 'trips' : 'trip'}`;
+    const tripsLabel = `${best.trips} ${best.trips > 1 ? t('tripPlur') : t('tripSing')}`;
     const escapedBestRoute = best.routePath.slice(1).map(escapeHtml).join(' <span class="route-sep">→</span> ');
 
     bestHero.innerHTML = `
@@ -2207,7 +2150,7 @@ function renderBestAndInsight(results) {
         <div class="best-content-grid">
             <div class="best-info">
                 <h3 class="best-mandi-name">${escapeHtml(best.mandi.name)}</h3>
-                <p class="best-mandi-sub">${escapeHtml(best.mandi.district)}, ${escapeHtml(best.mandi.state)} • Shortest Distance: <strong>${best.distanceKm.toFixed(1)} km</strong> • ${tripsLabel}</p>
+                <p class="best-mandi-sub">${escapeHtml(best.mandi.district)}, ${escapeHtml(best.mandi.state)} • ${t('shortDistLbl')} <strong>${best.distanceKm.toFixed(1)} km</strong> • ${tripsLabel}</p>
                 <div class="best-route-pill">
                     <svg style="width:14px;height:14px;margin-right:5px;vertical-align:-2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
                     <span class="route-origin-pill">Your Location</span> <span class="route-sep">→</span> ${escapedBestRoute}
@@ -2353,21 +2296,21 @@ const TILE_PROVIDERS = {
         url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
         maxZoom: 19,
         subdomains: 'abc',
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors, Tiles style by <a href="https://www.hotosm.org/" target="_blank">Humanitarian OpenStreetMap Team</a>'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors, Tiles style by <a href="https://www.hotosm.org/" target="_blank" rel="noopener noreferrer">Humanitarian OpenStreetMap Team</a>'
     },
     // Alias for explicit 'streets' key
     streets: {
         url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
         maxZoom: 19,
         subdomains: 'abc',
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors, Tiles style by <a href="https://www.hotosm.org/" target="_blank">Humanitarian OpenStreetMap Team</a>'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors, Tiles style by <a href="https://www.hotosm.org/" target="_blank" rel="noopener noreferrer">Humanitarian OpenStreetMap Team</a>'
     },
     // Standard OpenStreetMap fallback option
     standardOsm: {
         url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         maxZoom: 19,
         subdomains: 'abc',
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
     },
     // 2. Night / Dark (Esri World Dark Gray Canvas) - Free public REST service, no API key, clean night styling
     dark: {
@@ -2395,9 +2338,17 @@ function ensureMapInitialized() {
     initLeafletMap();
 }
 
+function syncMapAttribution(provider) {
+    const attrBar = document.getElementById('mapAttributionBar');
+    if (attrBar && provider && provider.attribution) {
+        attrBar.innerHTML = `<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a> · ${provider.attribution}`;
+    }
+}
+
 function createTileLayerWithFallback(provider) {
     let errorCount = 0;
     let didFallback = false;
+    syncMapAttribution(provider);
     const layer = L.tileLayer(provider.url, {
         attribution: provider.attribution,
         maxZoom: provider.maxZoom || 19,
@@ -2410,6 +2361,7 @@ function createTileLayerWithFallback(provider) {
             if (leafletMap && currentTileLayer === layer) {
                 leafletMap.removeLayer(layer);
                 const fallback = TILE_PROVIDERS.standardOsm;
+                syncMapAttribution(fallback);
                 currentTileLayer = L.tileLayer(fallback.url, {
                     attribution: fallback.attribution,
                     maxZoom: fallback.maxZoom || 19,
@@ -2448,7 +2400,7 @@ function initLeafletMap() {
         minZoom: 4,
         maxZoom: 19,
         scrollWheelZoom: true,
-        attributionControl: true
+        attributionControl: false
     });
 
     const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -2468,7 +2420,7 @@ function initLeafletMap() {
 
     highwayLayerGroup = L.layerGroup().addTo(leafletMap);
     markersLayerGroup = (typeof L.markerClusterGroup === 'function')
-        ? L.markerClusterGroup({ maxClusterRadius: 34, spiderfyOnMaxZoom: true, showCoverageOnHover: false, chunkedLoading: true }).addTo(leafletMap)
+        ? L.markerClusterGroup({ maxClusterRadius: 48, spiderfyOnMaxZoom: true, showCoverageOnHover: false, chunkedLoading: true }).addTo(leafletMap)
         : L.layerGroup().addTo(leafletMap);
 
     // Draw all highway links & markers
@@ -2480,6 +2432,11 @@ function initLeafletMap() {
     leafletMap.on('popupopen', (e) => {
         const popupEl = e.popup ? e.popup.getElement() : null;
         if (!popupEl) return;
+        const scrollRegion = popupEl.querySelector('.leaflet-popup-content');
+        if (scrollRegion) {
+            scrollRegion.setAttribute('tabindex', '0');
+            scrollRegion.setAttribute('aria-label', 'Mandi details and auction rates');
+        }
         const targetBtn = popupEl.querySelector('[data-popup-action="select-mandi"]');
         if (targetBtn) {
             targetBtn.addEventListener('click', () => selectDestinationMandi(targetBtn.getAttribute('data-mandi-name')));
@@ -2931,7 +2888,7 @@ function getMandiPopupContent(m) {
             distBadge = `
                 <div class="popup-info-pill">
                     <span class="pill-icon">🛣️</span>
-                    <span><strong>${dKm} km</strong> from ${currentVillage} (~${estHours} hrs via Highway)</span>
+                    <span><strong>${dKm} km</strong> from ${escapeHtml(currentVillage)} (~${estHours} hrs via Highway)</span>
                 </div>
             `;
         }
@@ -2941,31 +2898,32 @@ function getMandiPopupContent(m) {
         .map(([cKey, price]) => {
             const c = CROPS[cKey];
             const cName = CROP_DISPLAY_NAMES[cKey] || (c ? c.name : cKey);
+            const escapedCName = escapeHtml(cName);
             const trend = getMandiCropTrend(m.name, cKey);
             const hasDelta = Boolean(trend && trend.trendClass && trend.trendClass !== 'flat');
             return `
                 <div class="popup-price-item" id="popup-item-${safeId(m.name)}-${cKey}">
                     <span class="crop-lbl">
                         <span class="crop-ico">${c ? c.icon : '🌱'}</span>
-                        <span class="crop-title" title="${cName}">${cName}</span>
+                        <span class="crop-title" title="${escapedCName}">${escapedCName}</span>
                     </span>
                     <div class="crop-rate-group">
                         <span class="crop-val" id="popup-rate-${safeId(m.name)}-${cKey}">₹${price.toLocaleString('en-IN')}</span>
                         <span class="crop-unit">/qtl</span>
-                        <span class="trend-badge ${trend.trendClass} ${hasDelta ? '' : 'hidden'}" id="popup-trend-${safeId(m.name)}-${cKey}">${hasDelta ? trend.trendText : ''}</span>
+                        <span class="trend-badge ${trend.trendClass} ${hasDelta ? '' : 'hidden'}" id="popup-trend-${safeId(m.name)}-${cKey}">${hasDelta ? escapeHtml(trend.trendText) : ''}</span>
                     </div>
                 </div>
             `;
         }).join('');
 
     return `
-        <div class="popup-mandi-card" data-mandi-name="${m.name}">
+        <div class="popup-mandi-card" data-mandi-name="${escapeHtml(m.name)}">
             <div class="popup-header ${isNational ? 'is-national' : ''}">
                 <div class="popup-badge-row">
                     <span class="popup-tag ${isNational ? 'tag-national' : 'tag-state'}">
                         ${isNational ? '⭐ National APMC Hub' : '📍 State APMC Mandi'}
                     </span>
-                    <span class="popup-state-pill">${m.state}</span>
+                    <span class="popup-state-pill">${escapeHtml(m.state)}</span>
                 </div>
                 <h3 class="popup-title">${escapeHtml(m.name)}</h3>
                 <p class="popup-location">
@@ -3406,7 +3364,7 @@ function highlightPathOnMap(pathNodes, { shouldFitBounds = false } = {}) {
     const escapedPathTail = pathNodes.slice(1).map(escapeHtml).join(' → ');
     if (originDisp) originDisp.innerHTML = `Origin: <strong>${escapeHtml(originDispName)}</strong>`;
     if (destDisp) destDisp.innerHTML = `Target Mandi: <strong>${escapeHtml(destName)}</strong>`;
-    if (metaDisp) metaDisp.innerHTML = `Shortest Route: <strong>${totalDistKm.toFixed(1)} km</strong> (📍 Your Location → ${escapedPathTail})`;
+    if (metaDisp) metaDisp.innerHTML = `<span>Shortest Route: <strong>${totalDistKm.toFixed(1)} km</strong> (📍 Your Location → ${escapedPathTail})</span>`;
 
     // ONLY zoom/fit bounds if explicitly requested by farmer user action (e.g. clicking 'Fit Route' or selecting a specific mandi)
     // NEVER zoom automatically during background updates, pan/zoom exploration, or silent live ticks!
@@ -3679,8 +3637,8 @@ function runKnapsackOptimization(options = {}) {
 
     const countBadge = document.getElementById('knapLotsCountBadge');
     if (countBadge) {
-        const lotNoun = res.selectedLots.length === 1 ? 'Lot' : 'Lots';
-        countBadge.textContent = `${res.selectedLots.length} ${lotNoun} Loaded (${res.totalWeight} qtl)`;
+        const lotNoun = res.selectedLots.length === 1 ? t('lotSing') : t('lotPlur');
+        countBadge.textContent = `${res.selectedLots.length} ${lotNoun} ${t('loadedSuffix')} (${res.totalWeight} qtl)`;
     }
 
     // Progress bar
@@ -4235,6 +4193,7 @@ const LEGAL_MODAL_SECTIONS = {
                 <li><strong>Truck Load Optimization:</strong> Uses 0/1 Knapsack dynamic programming to combine multi-crop harvest lots within your truck's legal weight limit.</li>
             </ul>
             <p class="legal-note-box"><strong>Current Data Mode:</strong> All commodity rates currently displayed in Sahi Mandi are illustrative demo/simulated values—not live Agmarknet or e-NAM auction feeds.</p>
+            <p class="text-xs text-muted">Last Updated: December 2026</p>
         `
     },
     privacy: {
@@ -4248,6 +4207,7 @@ const LEGAL_MODAL_SECTIONS = {
             <p>We store your theme preference (<code>kisan_theme</code>), selected language (<code>kisan_lang</code>), intro modal dismissal flag, and last selected origin label/coordinates in your browser's <code>localStorage</code> solely to preserve settings across visits.</p>
             <h4>3. Third-Party Map Tiles &amp; Assets</h4>
             <p>Interactive maps load map tiles from OpenStreetMap Humanitarian (HOT) and Esri ArcGIS servers, and typography/map libraries from Google Fonts and unpkg CDN.</p>
+            <p class="text-xs text-muted">Last Updated: December 2026 • Maintained by Sahi Mandi Open Agri-Logistics Project</p>
         `
     },
     terms: {
@@ -4344,7 +4304,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const [key, crop] of Object.entries(CROPS)) {
         const opt = document.createElement('option');
         opt.value = key;
-        opt.textContent = `${crop.icon} ${crop.name} (Base ₹${crop.basePrice}/qtl)`;
+        opt.textContent = `${crop.icon} ${crop.name} · ₹${crop.basePrice}/q`;
         cropFrag.appendChild(opt);
 
         const bstOpt = opt.cloneNode(true);
@@ -4470,7 +4430,7 @@ document.addEventListener('DOMContentLoaded', () => {
         viewTableBtn.addEventListener('click', () => setResultsViewMode('table', true));
         viewCardsBtn.addEventListener('click', () => setResultsViewMode('cards', true));
 
-        if (window.innerWidth <= 768 && !userChoseViewMode) {
+        if (window.innerWidth <= 1080 && !userChoseViewMode) {
             setResultsViewMode('cards', false);
         }
     }
@@ -4525,7 +4485,7 @@ document.addEventListener('DOMContentLoaded', () => {
         quantityInput.addEventListener('input', debouncedCalculate);
     }
 
-    async function handleCalcSubmit(e) {
+    const handleCalcSubmit = async function(e) {
         if (e) e.preventDefault();
         saveCalcPrefs();
         const errorAlert = document.getElementById('errorAlert');
@@ -4563,6 +4523,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('btnExportCSV').addEventListener('click', exportCSV);
     document.getElementById('btnPrintReport').addEventListener('click', () => window.print());
+    const btnShareWhatsApp = document.getElementById('btnShareWhatsApp');
+    if (btnShareWhatsApp) {
+        btnShareWhatsApp.addEventListener('click', () => {
+            if (!lastRankedResults || !lastRankedResults.length) return;
+            const best = lastRankedResults[0];
+            const originTxt = getOriginDisplayName(lastOriginVillage);
+            const msg = `Sahi Mandi Estimate (${originTxt}): Best market for ${best.crop.name} (${best.quantity} qtl) is ${best.mandi.name} (${best.distanceKm.toFixed(0)} km) — Est. Net Profit ₹${best.netProfit.toLocaleString('en-IN')} (Demo rates; verify with APMC before dispatch).`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+        });
+    }
     document.getElementById('btnOptimizeTruck').addEventListener('click', () => runKnapsackOptimization({ silentWarning: false }));
     const truckCapInput = document.getElementById('truckCapacityInput');
     if (truckCapInput) {
@@ -4716,8 +4686,15 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast("Using default origin: Junnar (Pune Valley)", "info");
     });
 
+    const syncHeaderStickyState = () => {
+        const header = document.querySelector('.app-header');
+        if (header) header.classList.toggle('header-unstick', header.getBoundingClientRect().height > 110);
+    };
+    syncHeaderStickyState();
+
     // Handle responsive window resize on map with debounce
     window.addEventListener('resize', debounce(() => {
+        syncHeaderStickyState();
         if (leafletMap) leafletMap.invalidateSize();
     }, 150));
 
