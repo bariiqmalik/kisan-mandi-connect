@@ -479,7 +479,7 @@ function showToast(message, type = 'info') {
     const toast = document.createElement('div');
     toast.className = `kisan-toast ${type}`;
     const icon = type === 'success' ? '✅' : type === 'warning' ? '⚠️' : '📍';
-    toast.innerHTML = `<span>${icon}</span> <span>${escapeHtml(safeMsg)}</span>`;
+    toast.innerHTML = `<span>${icon}</span> <span dir="auto">${escapeHtml(safeMsg)}</span>`;
     container.appendChild(toast);
     setTimeout(() => {
         toast.classList.add('toast-fade-out');
@@ -1715,47 +1715,50 @@ class PriceBST {
 // ==========================================
 
 function solve01Knapsack(lots, capacity) {
-    if (!Number.isInteger(capacity) || capacity < 10 || capacity > 250) {
+    const capUnits = Math.round(capacity * 2);
+    if (!Number.isFinite(capacity) || capacity < 10 || capacity > 250 || Math.abs(capacity * 2 - capUnits) > 1e-6) {
         return null;
     }
 
     const n = lots.length;
-    // dp[i][w] = max profit considering first i lots with weight limit w
-    const dp = Array.from({ length: n + 1 }, () => new Array(capacity + 1).fill(0));
+    // dp[i][w] = max profit considering first i lots with 0.5-quintal unit limit w
+    const dp = Array.from({ length: n + 1 }, () => new Array(capUnits + 1).fill(0));
 
     for (let i = 1; i <= n; i++) {
-        const wt = lots[i - 1].weight;
+        const wtUnits = Math.round(lots[i - 1].weight * 2);
         const val = lots[i - 1].profit;
 
-        for (let w = 1; w <= capacity; w++) {
-            if (val > 0 && wt <= w) {
-                dp[i][w] = Math.max(dp[i - 1][w], val + dp[i - 1][w - wt]);
+        for (let w = 1; w <= capUnits; w++) {
+            if (val > 0 && wtUnits <= w) {
+                dp[i][w] = Math.max(dp[i - 1][w], val + dp[i - 1][w - wtUnits]);
             } else {
                 dp[i][w] = dp[i - 1][w];
             }
         }
     }
 
-    const maxProfit = dp[n][capacity];
+    const maxProfit = dp[n][capUnits];
 
     // Backtrack to select items
     const selected = [];
-    let w = capacity;
-    let totalWeight = 0;
+    let w = capUnits;
+    let totalWeightUnits = 0;
 
     for (let i = n; i > 0; i--) {
         if (dp[i][w] !== dp[i - 1][w]) {
             const lot = lots[i - 1];
+            const wtUnits = Math.round(lot.weight * 2);
             selected.unshift(lot);
-            w -= lot.weight;
-            totalWeight += lot.weight;
+            w -= wtUnits;
+            totalWeightUnits += wtUnits;
         }
     }
 
+    const cleanQtl = (units) => Number((units / 2).toFixed(1));
     return {
-        capacity,
-        totalWeight,
-        remainingCapacity: capacity - totalWeight,
+        capacity: cleanQtl(capUnits),
+        totalWeight: cleanQtl(totalWeightUnits),
+        remainingCapacity: cleanQtl(capUnits - totalWeightUnits),
         maxProfit,
         selectedLots: selected,
         dpMatrix: dp
@@ -1785,12 +1788,13 @@ function createComparisonTableFragment(displayResults, originDisplay) {
 
         const destName = escapeHtml(r.routePath[r.routePath.length - 1]);
         const fullRoute = r.routePath.map(escapeHtml).join(' → ');
+        const originPill = escapeHtml(t('yourLocPill'));
         const routeHtml = r.routePath.length <= 2
-            ? `<span class="route-origin-pill">Your Location</span> <span class="route-sep">→</span> <span class="route-dest-pill">${destName}</span>`
-            : `<span class="route-origin-pill">Your Location</span> <span class="route-sep">→</span> <span class="route-mid">...</span> <span class="route-sep">→</span> <span class="route-dest-pill">${destName}</span>`;
+            ? `<span class="route-origin-pill">${originPill}</span> <span class="route-sep">→</span> <span class="route-dest-pill">${destName}</span>`
+            : `<span class="route-origin-pill">${originPill}</span> <span class="route-sep">→</span> <span class="route-mid">...</span> <span class="route-sep">→</span> <span class="route-dest-pill">${destName}</span>`;
 
-        const tripBadge = r.trips > 1 ? `<div class="text-xs text-muted">${r.trips} trips</div>` : '';
-        const rowHandlingTitle = r.crop.category === 'GRAIN' ? 'Bagging' : 'Spoilage';
+        const tripBadge = r.trips > 1 ? `<div class="text-xs text-muted">${r.trips} ${escapeHtml(t('tripPlur'))}</div>` : '';
+        const rowHandlingTitle = escapeHtml(r.crop.category === 'GRAIN' ? t('baggingLbl') : t('spoilageLbl'));
 
         row.innerHTML = `
             <td class="text-center font-bold">${isBest ? '<span style="color:var(--accent-primary);font-weight:800;">#1</span>' : '#' + r.rank}</td>
@@ -1798,7 +1802,7 @@ function createComparisonTableFragment(displayResults, originDisplay) {
                 <strong>${escapeHtml(r.mandi.name)}</strong>
                 <div class="text-xs text-muted">${escapeHtml(r.mandi.district)}, ${escapeHtml(r.mandi.state)}</div>
             </td>
-            <td>${r.distanceKm.toFixed(1)} km</td>
+            <td data-field="dist">${r.distanceKm.toFixed(1)} km</td>
             <td data-field="price">₹${r.pricePerQtl.toFixed(2)}</td>
             <td data-field="gross">₹${r.grossRevenue.toLocaleString('en-IN')}</td>
             <td data-field="freight">-₹${r.transportCost.toLocaleString('en-IN')}${tripBadge}</td>
@@ -1807,12 +1811,12 @@ function createComparisonTableFragment(displayResults, originDisplay) {
             <td data-field="net" class="font-bold ${r.netProfit > 0 ? 'text-profit' : 'text-danger'}">
                 ₹${r.netProfit.toLocaleString('en-IN')}
             </td>
-            <td class="text-xs text-muted route-col" title="Route from Your Location (${escapeHtml(originDisplay)}): ${fullRoute} (${r.distanceKm.toFixed(1)} km)">
+            <td class="text-xs text-muted route-col" title="${originPill} (${escapeHtml(originDisplay)}): ${fullRoute} (${r.distanceKm.toFixed(1)} km)">
                 ${routeHtml}
             </td>
             <td class="action-cell">
-                <button type="button" class="btn-table-action" data-row-action="map" title="View on Road Map">🗺️ Map</button>
-                <button type="button" class="btn-table-action primary" data-row-action="knap" title="Optimize Truck for this Mandi">Truck</button>
+                <button type="button" class="btn-table-action" data-row-action="map" title="${escapeHtml(t('btnTraceRoute'))}">🗺️ ${escapeHtml(t('btnMapShort'))}</button>
+                <button type="button" class="btn-table-action primary" data-row-action="knap" title="${escapeHtml(t('btnOptTruckShort'))}">${escapeHtml(t('btnTruckShort'))}</button>
             </td>
         `;
         const mapBtn = row.querySelector('[data-row-action="map"]');
@@ -1832,7 +1836,7 @@ function createMobileCardsFragment(displayResults) {
         const card = document.createElement('div');
         card.className = `mandi-mobile-card ${isBest ? 'best-card' : ''}`;
         card.setAttribute('data-mandi-id', r.mandi.id);
-        const cardHandlingLbl = r.crop.category === 'GRAIN' ? 'Bagging' : 'Spoilage';
+        const cardHandlingLbl = escapeHtml(r.crop.category === 'GRAIN' ? t('baggingLbl') : t('spoilageLbl'));
         const cardRealiz = r.grossRevenue > 0 ? ((r.netProfit / r.grossRevenue) * 100).toFixed(1) : '0.0';
         const escapedRouteSegs = r.routePath.slice(1).map(escapeHtml).join(' <span class="route-sep">→</span> ');
 
@@ -1840,29 +1844,29 @@ function createMobileCardsFragment(displayResults) {
             <div class="mandi-card-header">
                 <div>
                     <h3 class="mandi-card-title">${escapeHtml(r.mandi.name)}</h3>
-                    <span class="text-xs text-muted">${escapeHtml(r.mandi.district)}, ${escapeHtml(r.mandi.state)} • ${r.distanceKm.toFixed(1)} km${r.trips > 1 ? ` • ${r.trips} trips` : ''}</span>
+                    <span class="text-xs text-muted">${escapeHtml(r.mandi.district)}, ${escapeHtml(r.mandi.state)} • <span dir="ltr">${r.distanceKm.toFixed(1)} km</span>${r.trips > 1 ? ` • ${r.trips} ${escapeHtml(t('tripPlur'))}` : ''}</span>
                 </div>
-                <span class="mandi-card-rank ${isBest ? 'best-rank' : ''}">${isBest ? '#1 Best' : '#' + r.rank}</span>
+                <span class="mandi-card-rank ${isBest ? 'best-rank' : ''}">${isBest ? escapeHtml(t('bestRankBadge')) : '#' + r.rank}</span>
             </div>
             <div class="mandi-card-net">
-                <span class="lbl">Estimated Net Profit:</span>
+                <span class="lbl">${escapeHtml(t('estNetProfitLbl'))}</span>
                 <div data-field="net" class="val ${r.netProfit > 0 ? 'text-profit' : 'text-danger'}">₹${r.netProfit.toLocaleString('en-IN')}</div>
             </div>
             <div class="mandi-card-stats">
                 <div class="mandi-card-stat">
-                    <span class="lbl">Mandi Price</span>
+                    <span class="lbl">${escapeHtml(t('mandiPriceLbl'))}</span>
                     <span class="sub" data-field="price">₹${r.pricePerQtl.toFixed(2)}/qtl</span>
                 </div>
                 <div class="mandi-card-stat">
-                    <span class="lbl">Gross Revenue</span>
+                    <span class="lbl">${escapeHtml(t('grossRevLbl'))}</span>
                     <span class="sub" data-field="gross">₹${r.grossRevenue.toLocaleString('en-IN')}</span>
                 </div>
                 <div class="mandi-card-stat">
-                    <span class="lbl">Freight${r.trips > 1 ? ` (${r.trips}x)` : ''}</span>
+                    <span class="lbl">${escapeHtml(t('freightLbl'))}${r.trips > 1 ? ` (${r.trips}x)` : ''}</span>
                     <span class="sub" data-field="freight">-₹${r.transportCost.toLocaleString('en-IN')}</span>
                 </div>
                 <div class="mandi-card-stat">
-                    <span class="lbl">APMC Cess</span>
+                    <span class="lbl">${escapeHtml(t('apmcCessLbl'))}</span>
                     <span class="sub" data-field="cess">-₹${r.cessAmount.toLocaleString('en-IN')}</span>
                 </div>
                 <div class="mandi-card-stat">
@@ -1870,17 +1874,17 @@ function createMobileCardsFragment(displayResults) {
                     <span class="sub" data-field="handling">-₹${r.handlingDeduction.toLocaleString('en-IN')}</span>
                 </div>
                 <div class="mandi-card-stat">
-                    <span class="lbl">Realization</span>
+                    <span class="lbl">${escapeHtml(t('realizationLbl'))}</span>
                     <span class="sub" data-field="realization">${cardRealiz}%</span>
                 </div>
             </div>
             <div class="mandi-card-route">
                 <svg style="width:13px;height:13px;margin-right:4px;vertical-align:-2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
-                <span class="route-origin-pill">Your Location</span> <span class="route-sep">→</span> ${escapedRouteSegs}
+                <span class="route-origin-pill">${escapeHtml(t('yourLocPill'))}</span> <span class="route-sep">→</span> ${escapedRouteSegs}
             </div>
             <div class="mandi-card-actions">
-                <button type="button" class="btn-table-action" data-card-action="map">Route on Map</button>
-                <button type="button" class="btn-table-action primary" data-card-action="knap">Optimize Truck</button>
+                <button type="button" class="btn-table-action" data-card-action="map">${escapeHtml(t('btnTraceRoute'))}</button>
+                <button type="button" class="btn-table-action primary" data-card-action="knap">${escapeHtml(t('btnOptTruckShort'))}</button>
             </div>
         `;
         const mapBtn = card.querySelector('[data-card-action="map"]');
@@ -1902,11 +1906,11 @@ function updateResultsPaginationUI(totalCount, shownCount) {
     if (totalCount > INITIAL_MANDI_LIMIT) {
         pagBar.classList.remove('hidden');
         countSummary.textContent = showAllMandis
-            ? `Showing all ${totalCount} mandis`
-            : `Showing top ${shownCount} of ${totalCount} mandis`;
+            ? t('showingAllFmt').replace('{n}', totalCount)
+            : t('showingTopFmt').replace('{k}', shownCount).replace('{n}', totalCount);
         toggleAllBtn.textContent = showAllMandis
-            ? `Show Top ${INITIAL_MANDI_LIMIT} Mandis`
-            : `Show All ${totalCount} Mandis`;
+            ? t('showTopBtnFmt').replace('{k}', INITIAL_MANDI_LIMIT)
+            : t('showAllBtnFmt').replace('{n}', totalCount);
     } else {
         pagBar.classList.add('hidden');
     }
@@ -2137,7 +2141,7 @@ function renderBestAndInsight(results) {
     const extraProfit = (best.netProfit - nearest.netProfit);
 
     const realizationPct = best.grossRevenue > 0 ? ((best.netProfit / best.grossRevenue) * 100).toFixed(1) : 0;
-    const handlingLabel = best.crop.category === 'GRAIN' ? 'Bagging Cost' : 'Spoilage Loss';
+    const handlingLabel = best.crop.category === 'GRAIN' ? t('baggingLbl') : t('spoilageLbl');
     const cessPctStr = (best.mandi.cess * 100).toFixed(1);
     const tripsLabel = `${best.trips} ${best.trips > 1 ? t('tripPlur') : t('tripSing')}`;
     const escapedBestRoute = best.routePath.slice(1).map(escapeHtml).join(' <span class="route-sep">→</span> ');
@@ -2150,19 +2154,19 @@ function renderBestAndInsight(results) {
         <div class="best-content-grid">
             <div class="best-info">
                 <h3 class="best-mandi-name">${escapeHtml(best.mandi.name)}</h3>
-                <p class="best-mandi-sub">${escapeHtml(best.mandi.district)}, ${escapeHtml(best.mandi.state)} • ${t('shortDistLbl')} <strong>${best.distanceKm.toFixed(1)} km</strong> • ${tripsLabel}</p>
+                <p class="best-mandi-sub">${escapeHtml(best.mandi.district)}, ${escapeHtml(best.mandi.state)} • ${t('shortDistLbl')} <strong dir="ltr">${best.distanceKm.toFixed(1)} km</strong> • ${tripsLabel}</p>
                 <div class="best-route-pill">
                     <svg style="width:14px;height:14px;margin-right:5px;vertical-align:-2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
-                    <span class="route-origin-pill">Your Location</span> <span class="route-sep">→</span> ${escapedBestRoute}
+                    <span class="route-origin-pill">${escapeHtml(t('yourLocPill'))}</span> <span class="route-sep">→</span> ${escapedBestRoute}
                 </div>
                 <div class="best-actions-bar">
                     <button type="button" class="btn btn-primary best-action-btn" data-best-action="knap">
                         <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="14" x="3" y="6" rx="2"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>
-                        <span>Optimize Truck Load</span>
+                        <span>${escapeHtml(t('btnOptimizeTruck'))}</span>
                     </button>
                     <button type="button" class="btn btn-outline best-action-btn" data-best-action="map">
                         <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
-                        <span>Trace Highway Route (${best.distanceKm.toFixed(0)} km)</span>
+                        <span>${escapeHtml(t('btnTraceHighway'))} (<span dir="ltr">${best.distanceKm.toFixed(0)} km</span>)</span>
                     </button>
                 </div>
             </div>
@@ -2170,7 +2174,7 @@ function renderBestAndInsight(results) {
                 <div class="stat-box main-stat">
                     <span class="stat-label">${t('netProfitHeader')}</span>
                     <span class="stat-value" data-best-field="net">₹${best.netProfit.toLocaleString('en-IN')}</span>
-                    <span class="realization-tag" data-best-field="realization">${realizationPct}% Realization</span>
+                    <span class="realization-tag" data-best-field="realization"><span dir="ltr">${realizationPct}%</span> ${escapeHtml(t('realizationLbl'))}</span>
                 </div>
                 <div class="stat-mini-grid">
                     <div class="stat-box">
@@ -2186,16 +2190,16 @@ function renderBestAndInsight(results) {
                         <span class="stat-sub" data-best-field="freight">-₹${best.transportCost.toLocaleString('en-IN')}</span>
                     </div>
                     <div class="stat-box">
-                        <span class="stat-label">APMC Cess (${cessPctStr}%)</span>
+                        <span class="stat-label">${escapeHtml(t('apmcCessLbl'))} (${cessPctStr}%)</span>
                         <span class="stat-sub" data-best-field="cess">-₹${best.cessAmount.toLocaleString('en-IN')}</span>
                     </div>
                     <div class="stat-box">
-                        <span class="stat-label">${handlingLabel}</span>
+                        <span class="stat-label">${escapeHtml(handlingLabel)}</span>
                         <span class="stat-sub" data-best-field="handling">-₹${best.handlingDeduction.toLocaleString('en-IN')}</span>
                     </div>
                 </div>
                 <div class="best-formula-note" data-best-field="formula">
-                    Gross ₹${best.grossRevenue.toLocaleString('en-IN')} − Freight ₹${best.transportCost.toLocaleString('en-IN')} − Cess ₹${best.cessAmount.toLocaleString('en-IN')} − ${handlingLabel} ₹${best.handlingDeduction.toLocaleString('en-IN')} = <strong>₹${best.netProfit.toLocaleString('en-IN')}</strong>
+                    ${escapeHtml(t('formulaGrossLbl'))} <span dir="ltr">₹${best.grossRevenue.toLocaleString('en-IN')}</span> − ${escapeHtml(t('formulaFreightLbl'))} <span dir="ltr">₹${best.transportCost.toLocaleString('en-IN')}</span> − ${escapeHtml(t('formulaCessLbl'))} <span dir="ltr">₹${best.cessAmount.toLocaleString('en-IN')}</span> − ${escapeHtml(handlingLabel)} <span dir="ltr">₹${best.handlingDeduction.toLocaleString('en-IN')}</span> = <strong dir="ltr">₹${best.netProfit.toLocaleString('en-IN')}</strong>
                 </div>
             </div>
         </div>
@@ -2214,8 +2218,8 @@ function renderBestAndInsight(results) {
                 </div>
                 <div class="insight-text">
                     <strong>${t('farmerInsightTitle')}:</strong>
-                    ${t('farmerInsightText')} <span class="profit-highlight">₹${Math.round(extraProfit).toLocaleString('en-IN')}</span>
-                    compared to nearest market (${escapeHtml(nearest.mandi.name)}, ${nearest.distanceKm.toFixed(1)} km) after factoring in transport costs.
+                    ${t('farmerInsightText')} <span class="profit-highlight" dir="ltr">₹${Math.round(extraProfit).toLocaleString('en-IN')}</span>
+                    — ${escapeHtml(t('insightComparedNearest'))} <span dir="ltr">(${escapeHtml(nearest.mandi.name)}, ${nearest.distanceKm.toFixed(1)} km)</span>, ${escapeHtml(t('insightAfterFreight'))}
                 </div>
             `;
         } else {
@@ -2561,7 +2565,7 @@ function renderHighwayNetwork() {
                     dashArray: isNational ? null : '4, 4'
                 }
             );
-            polyline.bindTooltip(`${uName} ↔ ${vName} (${edge.dist} km, ${edge.roadType})`, {
+            polyline.bindTooltip(`${escapeHtml(uName)} ↔ ${escapeHtml(vName)} (${edge.dist} km, ${escapeHtml(edge.roadType)})`, {
                 sticky: true,
                 className: 'highway-tooltip'
             });
@@ -3605,9 +3609,10 @@ function runKnapsackOptimization(options = {}) {
     const errorEl = document.getElementById('knapsackErrorAlert');
     const raw = inputEl ? inputEl.value.trim() : '';
     const parsed = Number(raw);
+    const isHalfStep = Number.isFinite(parsed) && Math.abs(parsed * 2 - Math.round(parsed * 2)) < 1e-6;
 
-    if (!raw || !Number.isInteger(parsed) || parsed < 10 || parsed > 250) {
-        const msg = 'Invalid truck capacity: enter a whole number between 10 and 250 quintals.';
+    if (!raw || !isHalfStep || parsed < 10 || parsed > 250) {
+        const msg = t('knapCapErrorInvalid');
         if (errorEl) {
             errorEl.textContent = msg;
             errorEl.classList.remove('hidden');
@@ -4111,6 +4116,10 @@ window.onLanguageChanged = function(langCode) {
     if (langBtnText) {
         langBtnText.textContent = currentLangObj.native;
     }
+
+    if (typeof window.syncHeaderStickyState === 'function') {
+        requestAnimationFrame(window.syncHeaderStickyState);
+    }
 };
 
 function closeLanguageModal(andStartTour = false, promptLocation = false) {
@@ -4223,9 +4232,10 @@ const LEGAL_MODAL_SECTIONS = {
     contact: {
         title: "Contact & Data Feedback",
         html: `
-            <p>We welcome corrections for APMC mandi coordinates, market cess rates, state highway links, and regional language translations.</p>
+            <p><strong>Sahi Mandi Open Agri-Logistics Project</strong> welcomes corrections for APMC mandi coordinates, market cess rates, state highway links, and regional language translations.</p>
             <ul>
-                <li><strong>Support &amp; Data Corrections:</strong> <a href="mailto:support@sahimandi.in">support@sahimandi.in</a></li>
+                <li><strong>Issue Tracker &amp; Feedback:</strong> <a href="https://github.com/bariiqmalik/kisan-mandi-connect/issues" target="_blank" rel="noopener noreferrer">github.com/bariiqmalik/kisan-mandi-connect/issues</a></li>
+                <li><strong>Maintainer:</strong> Sahi Mandi Open Agri-Logistics Project (community-maintained open agricultural routing repository).</li>
                 <li><strong>Live Rate Verification:</strong> For official daily mandi arrivals and modal prices, consult your state Agricultural Marketing Board or the national e-NAM / Agmarknet portals before dispatch.</li>
                 <li><strong>Reporting Issues:</strong> Please include your origin district, selected crop, vehicle type, and target mandi name when reporting a routing or calculation issue.</li>
             </ul>
@@ -4238,9 +4248,23 @@ function openLegalModal(tab = 'about') {
     const titleEl = document.getElementById('infoModalTitle');
     const bodyEl = document.getElementById('legalModalBody');
     const section = LEGAL_MODAL_SECTIONS[tab] || LEGAL_MODAL_SECTIONS.about;
+    const titleKeyMap = {
+        about: 'legalAbout',
+        privacy: 'legalPrivacy',
+        terms: 'legalTerms',
+        contact: 'legalContact'
+    };
 
-    if (titleEl) titleEl.textContent = section.title;
-    if (bodyEl) bodyEl.innerHTML = section.html;
+    if (titleEl) {
+        const localizedTitle = (typeof t === 'function' && titleKeyMap[tab]) ? t(titleKeyMap[tab]) : section.title;
+        titleEl.textContent = localizedTitle || section.title;
+    }
+    if (bodyEl) {
+        const nonEnBanner = (typeof currentLanguage !== 'undefined' && currentLanguage !== 'en' && typeof t === 'function')
+            ? `<p class="legal-note-box">${escapeHtml(t('legalModalEnglishNote'))}</p>`
+            : '';
+        bodyEl.innerHTML = `${nonEnBanner}<div class="legal-english-body" dir="ltr">${section.html}</div>`;
+    }
 
     document.querySelectorAll('.legal-tab-btn').forEach(btn => {
         const isActive = btn.getAttribute('data-legal-tab') === tab;
@@ -4686,11 +4710,15 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast("Using default origin: Junnar (Pune Valley)", "info");
     });
 
+    const headerEl = document.querySelector('.app-header');
     const syncHeaderStickyState = () => {
-        const header = document.querySelector('.app-header');
-        if (header) header.classList.toggle('header-unstick', header.getBoundingClientRect().height > 110);
+        if (headerEl) headerEl.classList.toggle('header-unstick', headerEl.getBoundingClientRect().height > 110);
     };
+    window.syncHeaderStickyState = syncHeaderStickyState;
     syncHeaderStickyState();
+    if (headerEl && typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(syncHeaderStickyState).observe(headerEl);
+    }
 
     // Handle responsive window resize on map with debounce
     window.addEventListener('resize', debounce(() => {

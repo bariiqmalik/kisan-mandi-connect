@@ -4618,6 +4618,11 @@ html.lang-ur .lang-native {
 }
 
 [dir="rtl"] .best-formula-note {
+  text-align: start;
+}
+
+.legal-english-body {
+  direction: ltr;
   text-align: left;
 }
 
@@ -4631,8 +4636,8 @@ html.lang-ur .lang-native {
 }
 
 [dir="rtl"] .kisan-toast {
-  direction: rtl;
   unicode-bidi: plaintext;
+  text-align: start;
 }
 
 .sr-only {
@@ -4675,8 +4680,22 @@ html.lang-ur .lang-native {
 
 [dir="rtl"] .mono,
 [dir="rtl"] .net-profit-highlight,
-[dir="rtl"] .stat-sub {
+[dir="rtl"] .main-stat .stat-value,
+[dir="rtl"] .stat-sub,
+[dir="rtl"] .knap-stat-value,
+[dir="rtl"] .best-mandi-dist,
+[dir="rtl"] .mandi-card-stat .val,
+[dir="rtl"] .mandi-card-stat .sub,
+[dir="rtl"] .mandi-table td[data-field="dist"],
+[dir="rtl"] .mandi-table td[data-field="price"],
+[dir="rtl"] .mandi-table td[data-field="gross"],
+[dir="rtl"] .mandi-table td[data-field="freight"],
+[dir="rtl"] .mandi-table td[data-field="cess"],
+[dir="rtl"] .mandi-table td[data-field="handling"],
+[dir="rtl"] .mandi-table td[data-field="net"] {
+  direction: ltr;
   unicode-bidi: isolate;
+  text-align: end;
 }
 
 /* ================================================================
@@ -4697,6 +4716,20 @@ html.lang-ur .lang-native {
 
 .form-grid {
   grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+}
+
+@media (min-width: 1024px) {
+  .form-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .form-grid > .form-group {
+    grid-column: span 3;
+  }
+  .form-grid > .location-form-group,
+  .form-grid > .form-group:nth-child(4),
+  .form-grid > .form-group:nth-child(5) {
+    grid-column: span 6;
+  }
 }
 
 .mandi-card-stat .sub {
@@ -4980,6 +5013,9 @@ input:focus-visible {
 @media (max-width: 640px) {
   .map-attribution-bar a {
     min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+    padding-inline: 4px;
   }
 }
 

@@ -95,14 +95,11 @@ const server = http.createServer((req, res) => {
         const ext = path.extname(filePath).toLowerCase();
         const contentType = MIME_TYPES[ext] || 'application/octet-stream';
         const isServiceWorker = path.basename(filePath) === 'sw.js';
-        const isStaticMedia = ['.webp', '.avif', '.jpg', '.jpeg', '.png', '.svg', '.ico'].includes(ext);
         let cacheControl = 'public, max-age=86400, stale-while-revalidate=604800';
         if (isServiceWorker) {
             cacheControl = 'no-cache, no-store, must-revalidate';
         } else if (ext === '.html' || ext === '.txt' || ext === '.xml') {
             cacheControl = 'no-cache';
-        } else if (isStaticMedia) {
-            cacheControl = 'public, max-age=31536000, immutable';
         }
 
         res.writeHead(200, {
