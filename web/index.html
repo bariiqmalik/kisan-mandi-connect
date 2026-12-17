@@ -7,8 +7,8 @@
     <meta name="description" content="Compare estimated wholesale APMC mandi net profits across 109+ Indian markets, compute shortest highway truck routes, deduct diesel freight, APMC cess, and spoilage, and optimize multi-crop truck payloads.">
     <!-- SEO, Canonical, Manifest, Favicon & Social Metadata -->
     <link rel="canonical" href="https://kisan-mandi-connect.vercel.app/">
-    <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#166534">
     <meta property="og:type" content="website">
     <meta property="og:title" content="Sahi Mandi — Smart APMC Logistics & Profit Optimizer">
@@ -27,83 +27,18 @@
       "url": "https://kisan-mandi-connect.vercel.app/",
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Web",
+      "inLanguage": ["en", "hi", "mr", "pa", "gu", "bn", "ta", "te", "kn", "ml", "or", "as", "ur"],
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "INR"
+      },
       "description": "Agricultural decision engine helping Indian farmers discover highest net profit mandis with shortest highway driving routes, diesel freight deductions, and smart truck payload planning."
     }
     </script>
     
-    <!-- Theme Flash Prevention & Global Controller -->
-    <script>
-        (function() {
-            window.applyAppTheme = function(theme, syncMap) {
-                if (syncMap === undefined) syncMap = true;
-                document.documentElement.setAttribute('data-theme', theme);
-                if (document.body) {
-                    document.body.setAttribute('data-theme', theme);
-                    if (theme === 'dark') {
-                        document.body.classList.add('dark-theme');
-                        document.documentElement.classList.add('dark');
-                    } else {
-                        document.body.classList.remove('dark-theme');
-                        document.documentElement.classList.remove('dark');
-                    }
-                }
-                try {
-                    localStorage.setItem('kisan_theme', theme);
-                } catch (e) {}
-
-                // Update Button Icon & Label
-                const iconEl = document.getElementById('themeBtnIcon');
-                const labelEl = document.getElementById('themeLabel');
-                const toggleBtn = document.getElementById('themeToggleBtn');
-
-                if (theme === 'dark') {
-                    if (labelEl) labelEl.textContent = 'Light Mode';
-                    if (toggleBtn) {
-                        toggleBtn.setAttribute('title', 'Switch to Light Mode');
-                        toggleBtn.setAttribute('aria-label', 'Switch to Light Mode');
-                        toggleBtn.classList.add('theme-active-dark');
-                    }
-                    if (iconEl) {
-                        iconEl.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="theme-svg sun-svg"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
-                    }
-                } else {
-                    if (labelEl) labelEl.textContent = 'Dark Mode';
-                    if (toggleBtn) {
-                        toggleBtn.setAttribute('title', 'Switch to Dark Mode');
-                        toggleBtn.setAttribute('aria-label', 'Switch to Dark Mode');
-                        toggleBtn.classList.remove('theme-active-dark');
-                    }
-                    if (iconEl) {
-                        iconEl.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="theme-svg moon-svg"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-                    }
-                }
-
-                // Sync Leaflet map layer if map is active
-                if (syncMap && typeof leafletMap !== 'undefined' && leafletMap && typeof switchMapLayer === 'function') {
-                    if (theme === 'dark' && currentTileKey === 'voyager') {
-                        switchMapLayer('dark');
-                    } else if (theme === 'light' && currentTileKey === 'dark') {
-                        switchMapLayer('voyager');
-                    }
-                }
-            };
-
-            window.toggleAppTheme = function() {
-                const current = document.documentElement.getAttribute('data-theme') || 'light';
-                const next = current === 'dark' ? 'light' : 'dark';
-                window.applyAppTheme(next, true);
-            };
-
-            try {
-                const savedTheme = localStorage.getItem('kisan_theme') || 
-                    (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-                document.documentElement.setAttribute('data-theme', savedTheme);
-                if (savedTheme === 'dark') {
-                    document.documentElement.classList.add('dark');
-                }
-            } catch (e) {}
-        })();
-    </script>
+    <!-- Theme Flash Prevention & Global Controller (CSP-safe external script) -->
+    <script src="theme-init.js?v=20261217v1"></script>
 
     <!-- Preload Hero LCP Image -->
     <link rel="preload" as="image" href="assets/images/hero_banner.webp" fetchpriority="high">
@@ -114,11 +49,17 @@
     <link rel="preconnect" href="https://unpkg.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
-    <!-- Leaflet CSS for Real India Map (below the fold; non-render-blocking) -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" media="print" onload="this.media='all'"/>
-    <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/></noscript>
+    <!-- Leaflet CSS & MarkerCluster CSS (non-render-blocking; CSP-safe via theme-init.js) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" media="print" data-defer-media="all"/>
+    <link rel="stylesheet" href="vendor/MarkerCluster.css" media="print" data-defer-media="all"/>
+    <link rel="stylesheet" href="vendor/MarkerCluster.Default.css" media="print" data-defer-media="all"/>
+    <noscript>
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+        <link rel="stylesheet" href="vendor/MarkerCluster.css"/>
+        <link rel="stylesheet" href="vendor/MarkerCluster.Default.css"/>
+    </noscript>
     
-    <link rel="stylesheet" href="style.css?v=20261216v2">
+    <link rel="stylesheet" href="style.css?v=20261217v1">
 </head>
 <body>
     <noscript>
@@ -254,6 +195,7 @@
     <!-- ========================================== -->
     <div id="locationPromptModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="locModalTitle">
         <div class="modal-card location-modal-card">
+            <button type="button" id="closeLocModalXBtn" class="tooltip-close-btn legal-close-btn modal-corner-close" aria-label="Close Location Dialog">✕</button>
             <div class="modal-header">
                 <div class="modal-logo-svg loc-icon-svg">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -333,7 +275,7 @@
     <!-- INTERACTIVE GUIDED TOUR SPOTLIGHT OVERLAY  -->
     <!-- ========================================== -->
     <div id="tourOverlay" class="tour-backdrop hidden">
-        <button id="tourOverlayCloseBtn" class="tour-backdrop-close" aria-label="Close Tour">✕ Close Tour</button>
+
         <div id="tourSpotlight" class="tour-spotlight"></div>
         <div id="tourTooltip" class="tour-tooltip">
             <button id="tourTooltipCloseBtn" class="tooltip-close-btn" aria-label="Close Tour">✕</button>
@@ -382,7 +324,7 @@
 
             <div class="header-actions">
                 <!-- Theme Toggle Button (Light / Dark) -->
-                <button type="button" id="themeToggleBtn" class="btn btn-outline btn-sm theme-toggle-btn" onclick="toggleAppTheme()" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode">
+                <button type="button" id="themeToggleBtn" class="btn btn-outline btn-sm theme-toggle-btn" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode">
                     <span class="theme-btn-icon" id="themeBtnIcon">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="theme-svg moon-svg"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
                     </span>
@@ -504,7 +446,14 @@
                     <div class="form-group">
                         <label for="cropSelect" class="form-label" data-i18n="labelCrop">Select Harvest Crop</label>
                         <select id="cropSelect" class="form-control form-select">
-                            <!-- Populated in app.js -->
+                            <option value="Wheat">🌾 Wheat (Gehu)</option>
+                            <option value="Onion">🧅 Onion (Pyaaz)</option>
+                            <option value="Potato">🥔 Potato (Aloo)</option>
+                            <option value="Tomato">🍅 Tomato (Tamatar)</option>
+                            <option value="Soybean">🫘 Soybean</option>
+                            <option value="Cotton">☁️ Cotton (Kapas)</option>
+                            <option value="Mustard">🌼 Mustard (Sarson)</option>
+                            <option value="Chana">🟤 Bengal Gram (Chana)</option>
                         </select>
                     </div>
 
@@ -681,7 +630,7 @@
                     </div>
                     <div class="dest-select-group">
                         <label for="knapMandiSelect" class="dest-select-label">Change Destination:</label>
-                        <select id="knapMandiSelect" class="form-select dest-select" onchange="onKnapsackMandiChange(this.value)">
+                        <select id="knapMandiSelect" class="form-select dest-select">
                             <!-- Populated dynamically in app.js -->
                         </select>
                     </div>
@@ -734,7 +683,7 @@
                         <!-- Populated dynamically -->
                     </div>
                     <div class="knapsack-dispatch-row">
-                        <button type="button" class="btn btn-primary btn-dispatch" onclick="dispatchTruckToMap()">
+                        <button type="button" id="btnDispatchTruckMap" class="btn btn-primary btn-dispatch">
                             <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="14" x="3" y="6" rx="2"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>
                             <span>Trace Payload Route on Road Map</span>
                         </button>
@@ -815,7 +764,7 @@
                         <span class="map-search-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
                         </span>
-                        <input type="text" id="mapMandiSearchInput" class="map-search-input" placeholder="Search 100+ mandis or states..." autocomplete="off">
+                        <input type="text" id="mapMandiSearchInput" class="map-search-input" placeholder="Search 109 mandis..." aria-label="Search 109 mandis or states" autocomplete="off">
                         <button type="button" id="btnClearMapSearch" class="map-search-clear-btn hidden" title="Clear search">✕</button>
                     </div>
                     
@@ -856,7 +805,7 @@
                 </div>
 
                 <!-- Leaflet Real Map Container -->
-                <div id="indiaLeafletMap" class="leaflet-map-wrapper"></div>
+                <div id="indiaLeafletMap" class="leaflet-map-wrapper"><div id="mapInitPlaceholder" class="map-init-placeholder" role="status"><span class="map-spinner" aria-hidden="true"></span><span>Loading interactive India APMC map…</span></div></div>
 
                 <!-- Map Footer Info Bar -->
                 <div class="map-info-bar">
@@ -987,7 +936,8 @@
     <!-- Scripts -->
     <!-- Leaflet JS for Real India Map -->
     <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script defer src="i18n.js?v=20261216v2"></script>
-    <script defer src="app.js?v=20261216v2"></script>
+    <script defer src="vendor/leaflet.markercluster.js"></script>
+    <script defer src="i18n.js?v=20261217v1"></script>
+    <script defer src="app.js?v=20261217v1"></script>
 </body>
 </html>

@@ -24,11 +24,11 @@ const MIME_TYPES = {
 
 const CSP_POLICY = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://unpkg.com",
+    "script-src 'self' https://unpkg.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
     "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://images.unsplash.com https://*.tile.openstreetmap.fr https://*.tile.openstreetmap.org https://server.arcgisonline.com https://unpkg.com",
-    "connect-src 'self' https://nominatim.openstreetmap.org",
+    "img-src 'self' data: blob: https://*.tile.openstreetmap.fr https://*.tile.openstreetmap.org https://server.arcgisonline.com https://unpkg.com",
+    "connect-src 'self' https://nominatim.openstreetmap.org https://fonts.googleapis.com https://fonts.gstatic.com",
     "manifest-src 'self'",
     "worker-src 'self'",
     "object-src 'none'",
@@ -43,7 +43,9 @@ const SECURITY_HEADERS = {
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()',
-    'Cross-Origin-Opener-Policy': 'same-origin'
+    'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-site'
 };
 
 function sendNotFound(res) {

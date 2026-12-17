@@ -176,7 +176,21 @@ const TRANSLATIONS = {
         "fairComparisonDesc": "Balances market rates against diesel freight, APMC cess, and transit spoilage or bagging costs to show estimated take-home cash.",
         "popupAuctionRates": "Commodity Auction Rates (Demo)",
         "connectingMandiRates": "Loading Mandi Rates (Demo)...",
-        "actionHeader": "Action"
+        "actionHeader": "Action",
+        "darkModeBtn": "Dark Mode",
+        "lightModeBtn": "Light Mode",
+        "qtyErrorInvalid": "Please enter a valid harvest quantity between 1 and 1,000 quintals.",
+        "legalAbout": "About",
+        "legalPrivacy": "Privacy Policy",
+        "legalTerms": "Terms of Service",
+        "legalContact": "Contact",
+        "diagnosticsOverline": "Engine Diagnostics & Calculation Logic",
+        "diagnosticsTag": "Diagnostics",
+        "mapSearchPlaceholder": "Search 109 mandis...",
+        "showAllBtn": "Show All",
+        "showLessBtn": "Show Top 12",
+        "staleResultsNotice": "Harvest inputs changed or invalid — showing previous estimates. Enter 1–1,000 qtl and recalculate.",
+        "extraTripNotice": "Note: Harvest exceeds vehicle capacity — plan extra trips or pick a larger truck in the Truck Load Planner."
     },
     "hi": {
         "appTitle": "सही मंडी",
@@ -1272,17 +1286,79 @@ const TRANSLATIONS = {
     }
 };
 
+const EXTRA_TRANSLATIONS = {
+    hi: {
+        darkModeBtn: "डार्क मोड",
+        lightModeBtn: "लाइट मोड",
+        qtyErrorInvalid: "कृपया 1 से 1,000 क्विंटल के बीच सही फसल मात्रा दर्ज करें।",
+        legalAbout: "हमारे बारे में",
+        legalPrivacy: "गोपनीयता नीति",
+        legalTerms: "सेवा की शर्तें",
+        legalContact: "संपर्क",
+        diagnosticsOverline: "इंजन डायग्नोस्टिक्स एवं गणना तर्क",
+        diagnosticsTag: "डायग्नोस्टिक्स",
+        mapSearchPlaceholder: "109 मंडियां खोजें...",
+        showAllBtn: "सभी दिखाएं",
+        showLessBtn: "शीर्ष 12 दिखाएं",
+        staleResultsNotice: "फसल विवरण बदल गया है — पिछले अनुमान दिख रहे हैं। सही मात्रा (1–1,000 क्विंटल) दर्ज कर पुनः गणना करें।",
+        extraTripNotice: "नोट: फसल मात्रा वाहन क्षमता से अधिक है — अतिरिक्त चक्कर या बड़ा ट्रक चुनें।"
+    },
+    mr: {
+        darkModeBtn: "डार्क मोड",
+        lightModeBtn: "लाइट मोड",
+        qtyErrorInvalid: "कृपया 1 ते 1,000 क्विंटल दरम्यान योग्य पीक प्रमाण प्रविष्ट करा.",
+        legalAbout: "आमच्याबद्दल",
+        legalPrivacy: "गोपनीयता धोरण",
+        legalTerms: "सेवा अटी",
+        legalContact: "संपर्क",
+        diagnosticsOverline: "इंजिन निदान आणि गणना तर्क",
+        diagnosticsTag: "निदान",
+        mapSearchPlaceholder: "109 मंड्या शोधा...",
+        showAllBtn: "सर्व पहा",
+        showLessBtn: "शीर्ष 12 पहा",
+        staleResultsNotice: "पीक तपशील बदलला आहे — मागील अंदाज दिसत आहेत. 1–1,000 क्विंटल प्रविष्ट करून पुन्हा मोजा.",
+        extraTripNotice: "टीप: पीक वाहन क्षमतेपेक्षा जास्त आहे — अतिरिक्त फेऱ्या किंवा मोठा ट्रक निवडा."
+    },
+    ur: {
+        darkModeBtn: "ڈارک موڈ",
+        lightModeBtn: "لائٹ موڈ",
+        qtyErrorInvalid: "براہ کرم 1 سے 1,000 کوئنٹل کے درمیان درست مقدار درج کریں۔",
+        legalAbout: "ہمارے بارے میں",
+        legalPrivacy: "رازداری کی پالیسی",
+        legalTerms: "سروس کی شرائط",
+        legalContact: "رابطہ کریں",
+        diagnosticsOverline: "انجن تشخیص اور حساب کا منطق",
+        diagnosticsTag: "تشخیص",
+        mapSearchPlaceholder: "109 منڈیاں تلاش کریں...",
+        showAllBtn: "سب دکھائیں",
+        showLessBtn: "بہترین 12 دکھائیں",
+        staleResultsNotice: "تفصیلات تبدیل ہوگئیں — پچھلے اندازے دکھائے جا رہے ہیں۔ درست مقدار (1–1,000) درج کر کے دوبارہ حساب کریں۔",
+        extraTripNotice: "نوٹ: فصل گاڑی کی گنجائش سے زیادہ ہے — اضافی چکر یا بڑا ٹرک منتخب کریں۔"
+    }
+};
+
 let currentLanguage = localStorage.getItem('kisan_lang') || 'en';
+
+function ensureLanguageFont(langCode) {
+    if (langCode !== 'ur') return;
+    if (document.getElementById('notoUrduFont')) return;
+    const link = document.createElement('link');
+    link.id = 'notoUrduFont';
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap';
+    document.head.appendChild(link);
+}
 
 function setLanguage(langCode) {
     if (!TRANSLATIONS[langCode]) langCode = 'en';
     currentLanguage = langCode;
     localStorage.setItem('kisan_lang', langCode);
 
-    // Keep clean standard LTR layout for all languages including Urdu to avoid layout distortion
+    const isRtl = langCode === 'ur';
     document.documentElement.lang = langCode;
-    document.documentElement.setAttribute('dir', 'ltr');
-    document.documentElement.classList.toggle('lang-ur', langCode === 'ur');
+    document.documentElement.setAttribute('dir', isRtl ? 'rtl' : 'ltr');
+    document.documentElement.classList.toggle('lang-ur', isRtl);
+    ensureLanguageFont(langCode);
 
     applyTranslations();
 
@@ -1294,19 +1370,45 @@ function setLanguage(langCode) {
 
 function t(key) {
     const dict = TRANSLATIONS[currentLanguage] || TRANSLATIONS.en;
-    return dict[key] || TRANSLATIONS.en[key] || key;
+    const extra = EXTRA_TRANSLATIONS[currentLanguage] || {};
+    return dict[key] || extra[key] || TRANSLATIONS.en[key] || key;
 }
 
 function applyTranslations() {
     const elements = document.querySelectorAll('[data-i18n]');
     elements.forEach(el => {
         const key = el.getAttribute('data-i18n');
-        if (el.tagName === 'INPUT' && el.getAttribute('placeholder')) {
+        if (el.tagName === 'INPUT' && el.hasAttribute('placeholder')) {
             el.setAttribute('placeholder', t(key));
         } else {
             el.textContent = t(key);
         }
     });
+
+    // Localize static footer & diagnostics chrome without altering markup icons
+    const legalKeyMap = {
+        about: 'legalAbout',
+        privacy: 'legalPrivacy',
+        terms: 'legalTerms',
+        contact: 'legalContact'
+    };
+    document.querySelectorAll('.footer-link-btn[data-legal-tab]').forEach(btn => {
+        const tab = btn.getAttribute('data-legal-tab');
+        if (legalKeyMap[tab]) btn.textContent = t(legalKeyMap[tab]);
+    });
+
+    const diagOverline = document.querySelector('#benchmarkSection .section-overline');
+    if (diagOverline) diagOverline.textContent = t('diagnosticsOverline');
+    const diagTag = document.querySelector('#benchmarkSection .bench-tag');
+    if (diagTag) diagTag.textContent = t('diagnosticsTag');
+
+    const mapSearchEl = document.getElementById('mapMandiSearchInput');
+    if (mapSearchEl) mapSearchEl.setAttribute('placeholder', t('mapSearchPlaceholder'));
+
+    if (typeof window.applyAppTheme === 'function') {
+        const theme = document.documentElement.getAttribute('data-theme') || 'light';
+        window.applyAppTheme(theme, false);
+    }
 
     // Update active state in language selector
     const currentLangObj = LANGUAGES.find(l => l.code === currentLanguage) || LANGUAGES[0];

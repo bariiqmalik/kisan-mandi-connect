@@ -23,8 +23,7 @@ const CROPS = {
         basePrice: 2450.0,
         shelfLife: 35,
         spoilageRatePerHour: 0.0008,
-        icon: "🧅",
-        img: "assets/images/mandi_market.jpg"
+        icon: "🧅"
     },
     TOMATO: {
         id: "TOMATO",
@@ -33,8 +32,7 @@ const CROPS = {
         basePrice: 1850.0,
         shelfLife: 6,
         spoilageRatePerHour: 0.0035,
-        icon: "🍅",
-        img: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400&auto=format&fit=crop&q=80"
+        icon: "🍅"
     },
     POTATO: {
         id: "POTATO",
@@ -43,8 +41,7 @@ const CROPS = {
         basePrice: 1550.0,
         shelfLife: 60,
         spoilageRatePerHour: 0.0005,
-        icon: "🥔",
-        img: "https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=400&auto=format&fit=crop&q=80"
+        icon: "🥔"
     },
     SOYBEAN: {
         id: "SOYBEAN",
@@ -53,8 +50,7 @@ const CROPS = {
         basePrice: 4950.0,
         shelfLife: 240,
         bagCost: 45.0,
-        icon: "🌱",
-        img: "https://images.unsplash.com/photo-1599940824399-b87987ceb72a?w=400&auto=format&fit=crop&q=80"
+        icon: "🌱"
     },
     WHEAT: {
         id: "WHEAT",
@@ -63,8 +59,7 @@ const CROPS = {
         basePrice: 2400.0,
         shelfLife: 365,
         bagCost: 40.0,
-        icon: "🌾",
-        img: "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=400&auto=format&fit=crop&q=80"
+        icon: "🌾"
     },
     COTTON: {
         id: "COTTON",
@@ -73,8 +68,7 @@ const CROPS = {
         basePrice: 7350.0,
         shelfLife: 180,
         bagCost: 60.0,
-        icon: "☁️",
-        img: "https://images.unsplash.com/photo-1594897030560-6927d6d1d4cb?w=400&auto=format&fit=crop&q=80"
+        icon: "☁️"
     }
 };
 
@@ -448,6 +442,16 @@ let currentUserLocation = {
 let userLocationMarker = null;
 let isMapPickingMode = false;
 
+function formatOriginLabel(name, state) {
+    const cleanName = String(name || '').trim();
+    const cleanState = String(state || '').trim();
+    if (!cleanState) return cleanName;
+    if (cleanName.toLowerCase().includes(cleanState.toLowerCase())) {
+        return cleanName;
+    }
+    return `${cleanName} (${cleanState})`;
+}
+
 function getOriginDisplayName(villageName) {
     if (currentUserLocation && (villageName === currentUserLocation.nodeName || villageName === "Your Farm Location")) {
         return currentUserLocation.displayName;
@@ -534,10 +538,14 @@ function setUserLocation(lat, lng, displayName, source = 'manual', options = {})
         villageSelect.value = nodeName;
     }
 
-    // 4. Update UI input and badge
+    // 4. Update UI input, clear button, and badge
     const manualInput = document.getElementById('manualLocationInput');
     if (manualInput) {
         manualInput.value = currentUserLocation.displayName;
+    }
+    const clearBtn = document.getElementById('btnClearManualLoc');
+    if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !currentUserLocation.displayName);
     }
     const badgeLabel = document.getElementById('activeLocLabel');
     if (badgeLabel) {
@@ -698,14 +706,57 @@ function endMapPickMode() {
     if (btn) btn.classList.remove('active');
 }
 
+let modalReturnFocusEl = null;
+
+function setBackgroundPageInert(isInert) {
+    if (!('inert' in HTMLElement.prototype)) return;
+    document.querySelectorAll('body > header, body > section, body > main, body > footer, .ticker-bar').forEach(el => {
+        el.inert = isInert;
+    });
+}
+
+function getOpenAccessibleModal() {
+    for (const id of ['infoLegalModal', 'locationPromptModal', 'languageModal']) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) return el;
+    }
+    return null;
+}
+
+function activateAccessibleModal(modalEl, focusSelector) {
+    if (!modalEl) return;
+    if (!modalReturnFocusEl && document.activeElement && !modalEl.contains(document.activeElement)) {
+        modalReturnFocusEl = document.activeElement;
+    }
+    modalEl.classList.remove('hidden');
+    setBackgroundPageInert(true);
+    const focusEl = (focusSelector && modalEl.querySelector(focusSelector))
+        || modalEl.querySelector('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    if (focusEl && typeof focusEl.focus === 'function') {
+        focusEl.focus();
+    }
+}
+
+function deactivateAccessibleModal(modalEl) {
+    if (modalEl) modalEl.classList.add('hidden');
+    if (!getOpenAccessibleModal()) {
+        setBackgroundPageInert(false);
+        const returnEl = modalReturnFocusEl;
+        modalReturnFocusEl = null;
+        if (returnEl && document.contains(returnEl) && typeof returnEl.focus === 'function') {
+            returnEl.focus();
+        }
+    }
+}
+
 function openLocationPromptModal() {
     const modal = document.getElementById('locationPromptModal');
-    if (modal) modal.classList.remove('hidden');
+    activateAccessibleModal(modal, '#closeLocModalXBtn, #modalLocSearchInput, button');
 }
 
 function closeLocationPromptModal() {
     const modal = document.getElementById('locationPromptModal');
-    if (modal) modal.classList.add('hidden');
+    deactivateAccessibleModal(modal);
     localStorage.setItem('kisan_loc_modal_dismissed', 'true');
 }
 
@@ -715,6 +766,10 @@ let activeGeocodeController = null;
 async function resolveLocationQuery(rawQuery, options = {}) {
     const query = (rawQuery || '').trim();
     if (!query) return { ok: false, reason: 'empty' };
+
+    if (/[<>]/.test(query) || /^(https?:|javascript:)/i.test(query) || !/[\p{L}\p{N}]/u.test(query)) {
+        return { ok: false, reason: 'invalid', query };
+    }
 
     const mySeq = ++resolveLocationSeq;
     const { allowGeocode = true, flyMap = true, silentToast = false } = options;
@@ -731,7 +786,7 @@ async function resolveLocationQuery(rawQuery, options = {}) {
             activeGeocodeController = null;
         }
         const best = localMatches[0];
-        const disp = `${best.name} (${best.state})`;
+        const disp = formatOriginLabel(best.name, best.state);
         setUserLocation(best.lat, best.lng, disp, 'manual', { silent: true, exactNodeName: best.name });
         if (flyMap && leafletMap) {
             leafletMap.flyTo([best.lat, best.lng], 8, { duration: 1.0 });
@@ -895,7 +950,7 @@ function initLocationAutocomplete() {
         }
 
         function selectLocation(loc) {
-            const disp = `${loc.name} (${loc.state})`;
+            const disp = formatOriginLabel(loc.name, loc.state);
             inputEl.value = disp;
             dropdownEl.classList.add('hidden');
             setUserLocation(loc.lat, loc.lng, disp, 'manual', { exactNodeName: loc.name });
@@ -906,19 +961,20 @@ function initLocationAutocomplete() {
             if (onSelected) onSelected(loc);
         }
 
-        inputEl.addEventListener('focus', () => {
+        function maybeOpenQuickMenu() {
             const query = inputEl.value.trim().toLowerCase();
-            if (!query || query.length < 2) {
+            const matchesCurrentDefault = currentUserLocation &&
+                normalizeLocationQuery(query) === normalizeLocationQuery(currentUserLocation.displayName);
+            if (!query || query.length < 2 || matchesCurrentDefault) {
                 renderQuickMenu();
             }
-        });
+        }
+
+        inputEl.addEventListener('focus', maybeOpenQuickMenu);
 
         inputEl.addEventListener('click', () => {
             if (dropdownEl.classList.contains('hidden')) {
-                const query = inputEl.value.trim().toLowerCase();
-                if (!query || query.length < 2) {
-                    renderQuickMenu();
-                }
+                maybeOpenQuickMenu();
             }
         });
 
@@ -1003,6 +1059,7 @@ function initLocationAutocomplete() {
     });
 
     if (clearBtn && manualInput) {
+        clearBtn.classList.toggle('hidden', !manualInput.value.trim());
         clearBtn.addEventListener('click', () => {
             manualInput.value = '';
             clearBtn.classList.add('hidden');
@@ -1942,35 +1999,64 @@ function syncActiveResultsView() {
 // Fast In-Memory Dijkstra Path Cache for Instant 0ms Calculations
 const dijkstraCache = new Map();
 
+function setStaleResultsState(isStale, reasonText = '') {
+    const resultsContainer = document.getElementById('resultsContainer');
+    if (!resultsContainer) return;
+    resultsContainer.classList.toggle('results-stale', Boolean(isStale));
+    let banner = document.getElementById('staleResultsBanner');
+    if (isStale) {
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'staleResultsBanner';
+            banner.className = 'results-stale-banner';
+            banner.setAttribute('role', 'status');
+            resultsContainer.prepend(banner);
+        }
+        banner.textContent = reasonText || t('staleResultsNotice');
+        banner.classList.remove('hidden');
+    } else if (banner) {
+        banner.classList.add('hidden');
+    }
+}
+
 function calculateNetProfits(options = {}) {
     const isUserAction = Boolean(options && options.isUserAction);
     const isInitial = Boolean(options && options.isInitial);
     const cropId = document.getElementById('cropSelect').value;
-    const quantity = parseFloat(document.getElementById('quantityInput').value);
+    const qtyInputEl = document.getElementById('quantityInput');
+    const rawQtyStr = qtyInputEl ? qtyInputEl.value.trim() : '';
+    const quantity = parseFloat(rawQtyStr);
     const manualInput = document.getElementById('manualLocationInput');
     const typedOrigin = manualInput ? manualInput.value.trim() : '';
     const errorAlert = document.getElementById('errorAlert');
     const multiTripNotice = document.getElementById('multiTripNotice');
-    errorAlert.classList.add('hidden');
+    if (errorAlert) errorAlert.classList.add('hidden');
+    if (qtyInputEl) qtyInputEl.removeAttribute('aria-invalid');
 
     if (!isInitial && manualInput && normalizeLocationQuery(typedOrigin) !== normalizeLocationQuery(currentUserLocation.displayName)) {
         if (!typedOrigin) {
-            errorAlert.textContent = "Please enter or select your origin location before calculating.";
-            errorAlert.classList.remove('hidden');
+            if (errorAlert) {
+                errorAlert.textContent = "Please enter or select your origin location before calculating.";
+                errorAlert.classList.remove('hidden');
+            }
+            setStaleResultsState(true);
             showToast("Please enter or select a valid origin location.", "warning");
             return false;
         }
         const localMatches = searchPanIndiaLocations(typedOrigin, 1);
         if (localMatches.length > 0) {
             const bestMatch = localMatches[0];
-            const disp = `${bestMatch.name} (${bestMatch.state})`;
+            const disp = formatOriginLabel(bestMatch.name, bestMatch.state);
             showAllMandis = false;
             setUserLocation(bestMatch.lat, bestMatch.lng, disp, 'manual', { silent: true, exactNodeName: bestMatch.name });
             if (leafletMap) leafletMap.flyTo([bestMatch.lat, bestMatch.lng], 8, { duration: 1.0 });
             showToast(`Origin updated to ${bestMatch.name}.`, 'success');
         } else {
-            errorAlert.textContent = `Origin "${typedOrigin}" has not been confirmed. Press Enter to search, pick a suggestion, or choose on the map.`;
-            errorAlert.classList.remove('hidden');
+            if (errorAlert) {
+                errorAlert.textContent = `Origin "${typedOrigin}" has not been confirmed. Press Enter to search, pick a suggestion, or choose on the map.`;
+                errorAlert.classList.remove('hidden');
+            }
+            setStaleResultsState(true);
             showToast(`Please confirm origin "${typedOrigin}" by pressing Enter or selecting a suggestion.`, "warning");
             return false;
         }
@@ -1980,12 +2066,21 @@ function calculateNetProfits(options = {}) {
     const vehicleKey = document.getElementById('vehicleSelect').value;
     const sortAlgo = document.getElementById('algoSelect').value;
 
-    if (!quantity || quantity <= 0) {
-        errorAlert.textContent = t('qtyPlaceholder') + " - Please enter a valid quantity greater than 0.";
-        errorAlert.classList.remove('hidden');
+    if (!rawQtyStr || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1000) {
+        if (errorAlert) {
+            errorAlert.textContent = t('qtyErrorInvalid');
+            errorAlert.classList.remove('hidden');
+        }
+        if (qtyInputEl) {
+            qtyInputEl.setAttribute('aria-invalid', 'true');
+            if (isUserAction) qtyInputEl.focus();
+        }
         if (multiTripNotice) multiTripNotice.classList.add('hidden');
+        setStaleResultsState(true);
         return false;
     }
+
+    setStaleResultsState(false);
 
     const crop = CROPS[cropId];
     const vehicle = VEHICLES[vehicleKey];
@@ -2074,7 +2169,10 @@ function calculateNetProfits(options = {}) {
     // 3. Render Results to UI with batch DocumentFragment
     renderResults(sortedResults, village, sortAlgo, execTime, isUserAction);
 
-    // 4. Keep Truck Load Planner synced with active origin, distance & vehicle
+    // 4. Keep Truck Load Planner synced with active #1 recommended mandi (unless user pinned another)
+    if (!knapUserPinnedMandi && sortedResults.length > 0) {
+        activeKnapsackMandiId = sortedResults[0].mandi.id;
+    }
     if (typeof syncKnapsackWithActiveState === 'function') {
         syncKnapsackWithActiveState();
     }
@@ -2086,32 +2184,16 @@ function calculateNetProfits(options = {}) {
     return true;
 }
 
-function renderResults(results, village, algo, execTime, isUserAction = false) {
-    const resultsContainer = document.getElementById('resultsContainer');
-    const tableBody = document.getElementById('mandiTableBody');
+function renderBestAndInsight(results) {
     const bestHero = document.getElementById('bestMandiHero');
     const farmerInsight = document.getElementById('farmerInsightCard');
-
-    resultsContainer.classList.remove('hidden');
-
-    if (results.length === 0) {
-        tableBody.innerHTML = '';
-        bestHero.innerHTML = `<p class="p-4 text-center">No reachable mandis found from ${escapeHtml(village)}.</p>`;
-        const pagBar = document.getElementById('resultsPaginationBar');
-        if (pagBar) pagBar.classList.add('hidden');
-        return;
-    }
+    if (!bestHero || !results || !results.length) return;
 
     const best = results[0];
-
-    // Find nearest mandi
     const nearest = [...results].sort((a, b) => a.distanceKm - b.distanceKm)[0];
     const extraProfit = (best.netProfit - nearest.netProfit);
 
-    // Render Best Mandi Hero
     const realizationPct = best.grossRevenue > 0 ? ((best.netProfit / best.grossRevenue) * 100).toFixed(1) : 0;
-    const originDisplay = getOriginDisplayName(village);
-
     const handlingLabel = best.crop.category === 'GRAIN' ? 'Bagging Cost' : 'Spoilage Loss';
     const cessPctStr = (best.mandi.cess * 100).toFixed(1);
     const tripsLabel = `${best.trips} ${best.trips > 1 ? 'trips' : 'trip'}`;
@@ -2180,22 +2262,42 @@ function renderResults(results, village, algo, execTime, isUserAction = false) {
     if (bestKnapBtn) bestKnapBtn.addEventListener('click', () => connectBestToKnapsack(best.mandi.id));
     if (bestMapBtn) bestMapBtn.addEventListener('click', () => connectBestToMap(best.mandi.name));
 
-    // Render Farmer Insight
-    if (nearest.mandi.id !== best.mandi.id && extraProfit > 0) {
-        farmerInsight.classList.remove('hidden');
-        farmerInsight.innerHTML = `
-            <div class="insight-icon" style="display:flex;align-items:center;">
-                <svg style="width:20px;height:20px;color:var(--accent-mandi);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="9" x2="15" y1="18" y2="18"/><line x1="10" x2="14" y1="22" y2="22"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
-            </div>
-            <div class="insight-text">
-                <strong>${t('farmerInsightTitle')}:</strong>
-                ${t('farmerInsightText')} <span class="profit-highlight">₹${Math.round(extraProfit).toLocaleString('en-IN')}</span>
-                compared to nearest market (${escapeHtml(nearest.mandi.name)}, ${nearest.distanceKm.toFixed(1)} km) after factoring in transport costs.
-            </div>
-        `;
-    } else {
-        farmerInsight.classList.add('hidden');
+    if (farmerInsight) {
+        if (nearest.mandi.id !== best.mandi.id && extraProfit > 0) {
+            farmerInsight.classList.remove('hidden');
+            farmerInsight.innerHTML = `
+                <div class="insight-icon" style="display:flex;align-items:center;">
+                    <svg style="width:20px;height:20px;color:var(--accent-mandi);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="9" x2="15" y1="18" y2="18"/><line x1="10" x2="14" y1="22" y2="22"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+                </div>
+                <div class="insight-text">
+                    <strong>${t('farmerInsightTitle')}:</strong>
+                    ${t('farmerInsightText')} <span class="profit-highlight">₹${Math.round(extraProfit).toLocaleString('en-IN')}</span>
+                    compared to nearest market (${escapeHtml(nearest.mandi.name)}, ${nearest.distanceKm.toFixed(1)} km) after factoring in transport costs.
+                </div>
+            `;
+        } else {
+            farmerInsight.classList.add('hidden');
+        }
     }
+}
+
+function renderResults(results, village, algo, execTime, isUserAction = false) {
+    const resultsContainer = document.getElementById('resultsContainer');
+    const tableBody = document.getElementById('mandiTableBody');
+    const bestHero = document.getElementById('bestMandiHero');
+
+    resultsContainer.classList.remove('hidden');
+
+    if (results.length === 0) {
+        tableBody.innerHTML = '';
+        bestHero.innerHTML = `<p class="p-4 text-center">No reachable mandis found from ${escapeHtml(village)}.</p>`;
+        const pagBar = document.getElementById('resultsPaginationBar');
+        if (pagBar) pagBar.classList.add('hidden');
+        return;
+    }
+
+    const originDisplay = getOriginDisplayName(village);
+    renderBestAndInsight(results);
 
     // Populate active view cleanly with Top-15 pagination (defer full 109 DOM nodes until expanded)
     const displayResults = showAllMandis ? results : results.slice(0, INITIAL_MANDI_LIMIT);
@@ -2293,13 +2395,50 @@ function ensureMapInitialized() {
     initLeafletMap();
 }
 
+function createTileLayerWithFallback(provider) {
+    let errorCount = 0;
+    let didFallback = false;
+    const layer = L.tileLayer(provider.url, {
+        attribution: provider.attribution,
+        maxZoom: provider.maxZoom || 19,
+        subdomains: provider.subdomains || 'abc'
+    });
+    layer.on('tileerror', () => {
+        errorCount += 1;
+        if (!didFallback && errorCount >= 3 && TILE_PROVIDERS.standardOsm && provider.url !== TILE_PROVIDERS.standardOsm.url) {
+            didFallback = true;
+            if (leafletMap && currentTileLayer === layer) {
+                leafletMap.removeLayer(layer);
+                const fallback = TILE_PROVIDERS.standardOsm;
+                currentTileLayer = L.tileLayer(fallback.url, {
+                    attribution: fallback.attribution,
+                    maxZoom: fallback.maxZoom || 19,
+                    subdomains: fallback.subdomains || 'abc'
+                }).addTo(leafletMap);
+                currentTileLayer.bringToBack();
+            }
+        }
+    });
+    return layer;
+}
+
 function initLeafletMap() {
     const mapEl = document.getElementById('indiaLeafletMap');
     if (!mapEl || leafletMap) return;
 
+    const placeholderEl = document.getElementById('mapInitPlaceholder');
+
     if (typeof L === 'undefined') {
         mapEl.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);font-size:var(--text-sm);">Interactive GIS map tiles require network access to load Leaflet. Profit ranking, highway shortest-path distances, and truck payload optimization remain fully operational.</div>';
         return;
+    }
+
+    if (placeholderEl) placeholderEl.remove();
+
+    // Ensure Leaflet popups always leave comfortable margin below top/bottom controls
+    if (L.Popup && L.Popup.prototype && L.Popup.prototype.options) {
+        L.Popup.prototype.options.autoPanPaddingTopLeft = L.point(24, 34);
+        L.Popup.prototype.options.autoPanPaddingBottomRight = L.point(24, 24);
     }
 
     // Center on India [21.5, 78.5], initial zoom 5
@@ -2317,11 +2456,7 @@ function initLeafletMap() {
     const initialProvider = TILE_PROVIDERS[initialTileKey];
     currentTileKey = initialTileKey;
 
-    currentTileLayer = L.tileLayer(initialProvider.url, {
-        attribution: initialProvider.attribution,
-        maxZoom: initialProvider.maxZoom || 19,
-        subdomains: initialProvider.subdomains || 'abc'
-    }).addTo(leafletMap);
+    currentTileLayer = createTileLayerWithFallback(initialProvider).addTo(leafletMap);
     currentTileLayer.bringToBack();
 
     const btnVoyagerInit = document.getElementById('btnLayerVoyager');
@@ -2332,14 +2467,16 @@ function initLeafletMap() {
     if (btnSatelliteInit) btnSatelliteInit.classList.toggle('active', initialTileKey === 'satellite');
 
     highwayLayerGroup = L.layerGroup().addTo(leafletMap);
-    markersLayerGroup = L.layerGroup().addTo(leafletMap);
+    markersLayerGroup = (typeof L.markerClusterGroup === 'function')
+        ? L.markerClusterGroup({ maxClusterRadius: 34, spiderfyOnMaxZoom: true, showCoverageOnHover: false, chunkedLoading: true }).addTo(leafletMap)
+        : L.layerGroup().addTo(leafletMap);
 
     // Draw all highway links & markers
     renderHighwayNetwork();
     renderMapMarkers();
     initMapMandiSearch();
 
-    // Delegated popup button clicks (avoids inline HTML event string interpolation)
+    // Delegated popup button clicks & viewport safeguard (avoids inline HTML event handlers)
     leafletMap.on('popupopen', (e) => {
         const popupEl = e.popup ? e.popup.getElement() : null;
         if (!popupEl) return;
@@ -2351,6 +2488,20 @@ function initLeafletMap() {
         if (villageBtn) {
             villageBtn.addEventListener('click', () => selectOriginVillage(villageBtn.getAttribute('data-village-name')));
         }
+        requestAnimationFrame(() => {
+            const mapContainer = document.getElementById('indiaLeafletMap');
+            if (!mapContainer || !leafletMap || !popupEl.isConnected) return;
+            const pr = popupEl.getBoundingClientRect();
+            const mr = mapContainer.getBoundingClientRect();
+            const overflowTop = (mr.top + 14) - pr.top;
+            const overflowLeft = (mr.left + 12) - pr.left;
+            const overflowRight = pr.right - (mr.right - 12);
+            const panY = overflowTop > 0 ? -Math.ceil(overflowTop) : 0;
+            const panX = overflowLeft > 0 ? -Math.ceil(overflowLeft) : (overflowRight > 0 ? Math.ceil(overflowRight) : 0);
+            if (panX !== 0 || panY !== 0) {
+                leafletMap.panBy([panX, panY], { animate: false });
+            }
+        });
     });
 
     // Map click handler for picking farm location on map
@@ -2384,11 +2535,7 @@ function switchMapLayer(key) {
     }
 
     const provider = TILE_PROVIDERS[targetKey];
-    currentTileLayer = L.tileLayer(provider.url, {
-        attribution: provider.attribution,
-        maxZoom: provider.maxZoom || 19,
-        subdomains: provider.subdomains || 'abc'
-    }).addTo(leafletMap);
+    currentTileLayer = createTileLayerWithFallback(provider).addTo(leafletMap);
 
     // Guarantee the base layer stays beneath highway network, markers, and Dijkstra route polylines
     currentTileLayer.bringToBack();
@@ -2586,6 +2733,9 @@ function updateChangedResultsInPlace(updatedItems) {
     const relevantUpdates = updatedItems.filter(u => u.cropKey === activeCropId);
     if (!relevantUpdates.length) return;
 
+    const prevOrder = lastRankedResults.map(r => r.mandi.id);
+    const prevBestId = prevOrder[0];
+
     for (const upd of relevantUpdates) {
         const resultObj = lastRankedResults.find(r => r.mandi.id === upd.mandiId);
         if (!resultObj) continue;
@@ -2602,6 +2752,34 @@ function updateChangedResultsInPlace(updatedItems) {
         }
         resultObj.handlingDeduction = resultObj.transitLoss + resultObj.bagPackingCost;
         resultObj.netProfit = resultObj.grossRevenue - resultObj.transportCost - resultObj.cessAmount - resultObj.handlingDeduction;
+    }
+
+    // Re-sort live results with active algorithm and reassign accurate #1..#109 ranks
+    const algoEl = document.getElementById('algoSelect');
+    const sortAlgo = algoEl ? algoEl.value : 'QUICK';
+    lastRankedResults = (sortAlgo === 'MERGE')
+        ? handcraftedMergeSort(lastRankedResults)
+        : handcraftedQuickSort(lastRankedResults);
+
+    const newBestId = lastRankedResults[0] ? lastRankedResults[0].mandi.id : null;
+    const visibleLimit = showAllMandis ? lastRankedResults.length : INITIAL_MANDI_LIMIT;
+    const orderChanged = lastRankedResults.slice(0, visibleLimit).some((r, idx) => r.mandi.id !== prevOrder[idx]);
+
+    if (newBestId !== prevBestId || relevantUpdates.some(u => u.mandiId === newBestId)) {
+        renderBestAndInsight(lastRankedResults);
+        if (!knapUserPinnedMandi && newBestId) {
+            activeKnapsackMandiId = newBestId;
+        }
+    }
+
+    if (orderChanged) {
+        syncActiveResultsView();
+        return;
+    }
+
+    for (const upd of relevantUpdates) {
+        const resultObj = lastRankedResults.find(r => r.mandi.id === upd.mandiId);
+        if (!resultObj) continue;
 
         const row = document.querySelector(`#mandiTableBody tr[data-mandi-id="${upd.mandiId}"]`);
         if (row) {
@@ -2637,28 +2815,6 @@ function updateChangedResultsInPlace(updatedItems) {
             if (nEl) {
                 nEl.textContent = `₹${resultObj.netProfit.toLocaleString('en-IN')}`;
                 nEl.className = `val ${resultObj.netProfit > 0 ? 'text-profit' : 'text-danger'}`;
-            }
-        }
-
-        const bestStats = document.querySelector(`#bestMandiHero .best-stats[data-best-mandi-id="${upd.mandiId}"]`);
-        if (bestStats) {
-            const realiz = resultObj.grossRevenue > 0 ? ((resultObj.netProfit / resultObj.grossRevenue) * 100).toFixed(1) : '0.0';
-            const handlingLabel = resultObj.crop.category === 'GRAIN' ? 'Bagging Cost' : 'Spoilage Loss';
-            const mapFields = {
-                net: `₹${resultObj.netProfit.toLocaleString('en-IN')}`,
-                realization: `${realiz}% Realization`,
-                price: `₹${resultObj.pricePerQtl.toFixed(2)} / qtl`,
-                gross: `₹${resultObj.grossRevenue.toLocaleString('en-IN')}`,
-                cess: `-₹${resultObj.cessAmount.toLocaleString('en-IN')}`,
-                handling: `-₹${resultObj.handlingDeduction.toLocaleString('en-IN')}`
-            };
-            for (const [fKey, val] of Object.entries(mapFields)) {
-                const el = bestStats.querySelector(`[data-best-field="${fKey}"]`);
-                if (el) el.textContent = val;
-            }
-            const formulaEl = bestStats.querySelector('[data-best-field="formula"]');
-            if (formulaEl) {
-                formulaEl.innerHTML = `Gross ₹${resultObj.grossRevenue.toLocaleString('en-IN')} − Freight ₹${resultObj.transportCost.toLocaleString('en-IN')} − Cess ₹${resultObj.cessAmount.toLocaleString('en-IN')} − ${handlingLabel} ₹${resultObj.handlingDeduction.toLocaleString('en-IN')} = <strong>₹${resultObj.netProfit.toLocaleString('en-IN')}</strong>`;
             }
         }
     }
@@ -3277,6 +3433,7 @@ const BASE_SAMPLE_LOTS = [
 
 let SAMPLE_LOTS = [];
 let activeKnapsackMandiId = "MND_DEL";
+let knapUserPinnedMandi = false;
 
 function getKnapsackOriginDistance(mandiName) {
     const villageSelect = document.getElementById('villageSelect');
@@ -3320,6 +3477,7 @@ function connectBestToKnapsack(mandiId) {
     const mandi = MANDIS[mandiId] || Object.values(MANDIS).find(m => m.name === mandiId || m.id === mandiId);
     if (!mandi) return;
 
+    knapUserPinnedMandi = true;
     activeKnapsackMandiId = mandi.id;
     syncKnapsackWithActiveState();
 
@@ -3409,14 +3567,33 @@ function focusMandiOnMap(mandiName) {
 
     setTimeout(() => {
         if (leafletMap) leafletMap.invalidateSize();
-        const marker = mapMarkerElements.get(mandiName);
-        if (marker && leafletMap) {
-            leafletMap.flyTo(marker.getLatLng(), 8, { duration: 1.0 });
-            setTimeout(() => {
-                marker.openPopup();
-            }, 800);
+        const needle = String(mandiName || '').toLowerCase();
+        const marker = mapMarkerElements.get(mandiName)
+            || Array.from(mapMarkerElements.entries()).find(([k]) => k.toLowerCase().includes(needle))?.[1];
+        if (!marker || !leafletMap) return;
+
+        if (markersLayerGroup && typeof markersLayerGroup.zoomToShowLayer === 'function') {
+            markersLayerGroup.zoomToShowLayer(marker, () => {
+                setTimeout(() => marker.openPopup(), 120);
+            });
+            return;
         }
-    }, 400);
+
+        const currentDist = leafletMap.getCenter().distanceTo(marker.getLatLng());
+        if (currentDist < 500 && leafletMap.getZoom() >= 8) {
+            marker.openPopup();
+        } else {
+            let opened = false;
+            const openOnce = () => {
+                if (opened) return;
+                opened = true;
+                marker.openPopup();
+            };
+            leafletMap.once('moveend', openOnce);
+            leafletMap.flyTo(marker.getLatLng(), 8, { duration: 0.8 });
+            setTimeout(openOnce, 950);
+        }
+    }, 350);
 }
 
 function dispatchTruckToMap() {
@@ -3502,7 +3679,8 @@ function runKnapsackOptimization(options = {}) {
 
     const countBadge = document.getElementById('knapLotsCountBadge');
     if (countBadge) {
-        countBadge.textContent = `${res.selectedLots.length} Lots Loaded (${res.totalWeight} qtl)`;
+        const lotNoun = res.selectedLots.length === 1 ? 'Lot' : 'Lots';
+        countBadge.textContent = `${res.selectedLots.length} ${lotNoun} Loaded (${res.totalWeight} qtl)`;
     }
 
     // Progress bar
@@ -3552,7 +3730,58 @@ function runKnapsackOptimization(options = {}) {
 // 10. BST PRICE SEARCH CONTROLLER
 // ==========================================
 
-function runBSTPriceSearch() {
+let bstShowAllResults = false;
+const BST_INITIAL_LIMIT = 12;
+
+function renderBSTNodes(container, matchedNodes) {
+    container.innerHTML = '';
+    const limit = bstShowAllResults ? matchedNodes.length : Math.min(BST_INITIAL_LIMIT, matchedNodes.length);
+    const visible = matchedNodes.slice(0, limit);
+
+    const frag = document.createDocumentFragment();
+    visible.forEach(node => {
+        const card = document.createElement('div');
+        card.className = 'bst-node-card';
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('title', `Locate ${node.mandiName} on India road map`);
+        card.innerHTML = `
+            <div class="bst-price">₹${node.price.toFixed(2)} / qtl</div>
+            <div class="bst-mandi"><strong>${escapeHtml(node.mandiName)}</strong></div>
+            <div class="text-xs text-muted">${escapeHtml(node.district)}</div>
+        `;
+        const openOnMap = () => focusMandiOnMap(node.mandiName);
+        card.addEventListener('click', openOnMap);
+        card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openOnMap();
+            }
+        });
+        frag.appendChild(card);
+    });
+
+    if (matchedNodes.length > BST_INITIAL_LIMIT) {
+        const wrap = document.createElement('div');
+        wrap.className = 'bst-show-all-wrap';
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'btn btn-outline btn-sm';
+        toggleBtn.textContent = bstShowAllResults
+            ? `${t('showLessBtn')} (${matchedNodes.length})`
+            : `${t('showAllBtn')} (${matchedNodes.length})`;
+        toggleBtn.addEventListener('click', () => {
+            bstShowAllResults = !bstShowAllResults;
+            renderBSTNodes(container, matchedNodes);
+        });
+        wrap.appendChild(toggleBtn);
+        frag.appendChild(wrap);
+    }
+    container.appendChild(frag);
+}
+
+function runBSTPriceSearch(resetPagination = true) {
+    if (resetPagination) bstShowAllResults = false;
     const cropId = document.getElementById('bstCropSelect').value;
     const rawMin = document.getElementById('bstMinPrice').value.trim();
     const rawMax = document.getElementById('bstMaxPrice').value.trim();
@@ -3589,23 +3818,20 @@ function runBSTPriceSearch() {
         return;
     }
 
-    const frag = document.createDocumentFragment();
-    matchedNodes.forEach(node => {
-        const card = document.createElement('div');
-        card.className = 'bst-node-card';
-        card.innerHTML = `
-            <div class="bst-price">₹${node.price.toFixed(2)} / qtl</div>
-            <div class="bst-mandi"><strong>${escapeHtml(node.mandiName)}</strong></div>
-            <div class="text-xs text-muted">${escapeHtml(node.district)}</div>
-        `;
-        frag.appendChild(card);
-    });
-    container.appendChild(frag);
+    renderBSTNodes(container, matchedNodes);
 }
 
 // ==========================================
 // 11. EXPORT TO CSV & PRINT
 // ==========================================
+
+function csvSafeCell(val) {
+    let s = String(val ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) {
+        s = "'" + s;
+    }
+    return `"${s.replace(/"/g, '""')}"`;
+}
 
 function exportCSV() {
     if (!lastRankedResults || lastRankedResults.length === 0) {
@@ -3616,17 +3842,39 @@ function exportCSV() {
     let csv = "Rank,Mandi Name,District,Crop,Quantity (qtl),Trips,Distance (km),Price (INR/qtl),Gross Revenue (INR),Transport Cost (INR),APMC Cess (INR),Spoilage/Bagging Loss (INR),Net Profit (INR),Route\n";
 
     lastRankedResults.forEach(r => {
-        csv += `${r.rank},"${r.mandi.name}","${r.mandi.district}","${r.crop.name}",${r.quantity},${r.trips || 1},${r.distanceKm.toFixed(1)},${r.pricePerQtl.toFixed(2)},${r.grossRevenue.toFixed(2)},${r.transportCost.toFixed(2)},${r.cessAmount.toFixed(2)},${(r.handlingDeduction || 0).toFixed(2)},${r.netProfit.toFixed(2)},"${r.routePath.join(' -> ')}"\n`;
+        const row = [
+            r.rank,
+            csvSafeCell(r.mandi.name),
+            csvSafeCell(r.mandi.district),
+            csvSafeCell(r.crop.name),
+            r.quantity,
+            r.trips || 1,
+            r.distanceKm.toFixed(1),
+            r.pricePerQtl.toFixed(2),
+            r.grossRevenue.toFixed(2),
+            r.transportCost.toFixed(2),
+            r.cessAmount.toFixed(2),
+            (r.handlingDeduction || 0).toFixed(2),
+            r.netProfit.toFixed(2),
+            csvSafeCell(r.routePath.join(' -> '))
+        ];
+        csv += row.join(',') + '\n';
     });
+
+    const cropSlug = String(lastRankedResults[0]?.crop?.id || 'crop').toLowerCase();
+    const originSlug = String(getOriginDisplayName(lastOriginVillage) || 'india')
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'origin';
+    const dateIso = new Date().toISOString().slice(0, 10);
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `kisan_mandi_profit_report_${lastOriginVillage}.csv`);
+    link.setAttribute('download', `sahi-mandi_${cropSlug}_${originSlug}_${dateIso}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ==========================================
@@ -3874,10 +4122,7 @@ function openLanguageModal() {
     grid.innerHTML = '';
     grid.appendChild(frag);
 
-    modal.classList.remove('hidden');
-    const closeXBtn = document.getElementById('closeLangModalXBtn');
-    const activeBtn = grid.querySelector('.lang-card.active') || closeXBtn;
-    if (activeBtn) activeBtn.focus();
+    activateAccessibleModal(modal, '.lang-card.active, #closeLangModalXBtn');
 }
 
 window.onLanguageChanged = function(langCode) {
@@ -3910,9 +4155,9 @@ window.onLanguageChanged = function(langCode) {
     }
 };
 
-function closeLanguageModal(andStartTour = false) {
+function closeLanguageModal(andStartTour = false, promptLocation = false) {
     const modal = document.getElementById('languageModal');
-    if (modal) modal.classList.add('hidden');
+    deactivateAccessibleModal(modal);
 
     const skipCheckbox = document.getElementById('skipIntroCheckbox');
     if (skipCheckbox && skipCheckbox.checked) {
@@ -3925,8 +4170,8 @@ function closeLanguageModal(andStartTour = false) {
 
     if (andStartTour) {
         setTimeout(startTour, 350);
-    } else {
-        // Trigger location prompt modal on visit if location not yet chosen
+    } else if (promptLocation) {
+        // Trigger location prompt modal only on explicit Continue, not on Escape/Close dismissal
         if (localStorage.getItem('kisan_loc_modal_dismissed') !== 'true' && localStorage.getItem('kisan_user_location_set') !== 'true') {
             setTimeout(openLocationPromptModal, 350);
         }
@@ -4044,15 +4289,13 @@ function openLegalModal(tab = 'about') {
     });
 
     if (modal) {
-        modal.classList.remove('hidden');
-        const closeBtn = document.getElementById('closeLegalModalBtn');
-        if (closeBtn) closeBtn.focus();
+        activateAccessibleModal(modal, '#closeLegalModalBtn');
     }
 }
 
 function closeLegalModal() {
     const modal = document.getElementById('infoLegalModal');
-    if (modal) modal.classList.add('hidden');
+    deactivateAccessibleModal(modal);
 }
 
 // ==========================================
@@ -4107,6 +4350,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const bstOpt = opt.cloneNode(true);
         bstCropFrag.appendChild(bstOpt);
     }
+    cropSelect.innerHTML = '';
+    bstCropSelect.innerHTML = '';
     cropSelect.appendChild(cropFrag);
     bstCropSelect.appendChild(bstCropFrag);
 
@@ -4209,21 +4454,25 @@ document.addEventListener('DOMContentLoaded', () => {
     const cardsViewWrapper = document.getElementById('cardsViewWrapper');
 
     if (viewTableBtn && viewCardsBtn) {
-        viewTableBtn.addEventListener('click', () => {
-            viewTableBtn.classList.add('active-view');
-            viewCardsBtn.classList.remove('active-view');
-            tableViewWrapper.classList.remove('hidden');
-            cardsViewWrapper.classList.add('hidden');
-            if (tableRenderPending) syncActiveResultsView();
-        });
+        let userChoseViewMode = false;
 
-        viewCardsBtn.addEventListener('click', () => {
-            viewCardsBtn.classList.add('active-view');
-            viewTableBtn.classList.remove('active-view');
-            tableViewWrapper.classList.add('hidden');
-            cardsViewWrapper.classList.remove('hidden');
-            if (cardsRenderPending) syncActiveResultsView();
-        });
+        function setResultsViewMode(mode, manual = false) {
+            if (manual) userChoseViewMode = true;
+            const useCards = mode === 'cards';
+            viewCardsBtn.classList.toggle('active-view', useCards);
+            viewTableBtn.classList.toggle('active-view', !useCards);
+            tableViewWrapper.classList.toggle('hidden', useCards);
+            cardsViewWrapper.classList.toggle('hidden', !useCards);
+            if (useCards && cardsRenderPending) syncActiveResultsView();
+            if (!useCards && tableRenderPending) syncActiveResultsView();
+        }
+
+        viewTableBtn.addEventListener('click', () => setResultsViewMode('table', true));
+        viewCardsBtn.addEventListener('click', () => setResultsViewMode('cards', true));
+
+        if (window.innerWidth <= 768 && !userChoseViewMode) {
+            setResultsViewMode('cards', false);
+        }
     }
 
     // Mobile Hamburger Menu
@@ -4279,17 +4528,19 @@ document.addEventListener('DOMContentLoaded', () => {
     async function handleCalcSubmit(e) {
         if (e) e.preventDefault();
         saveCalcPrefs();
+        const errorAlert = document.getElementById('errorAlert');
+        if (errorAlert) errorAlert.classList.add('hidden');
         const manualInput = document.getElementById('manualLocationInput');
         const typedOrigin = manualInput ? manualInput.value.trim() : '';
         if (manualInput && typedOrigin && normalizeLocationQuery(typedOrigin) !== normalizeLocationQuery(currentUserLocation.displayName)) {
             const res = await resolveLocationQuery(typedOrigin, { allowGeocode: true, flyMap: true });
             if (res.superseded || res.reason === 'aborted') return;
             if (!res.ok) {
-                const errorAlert = document.getElementById('errorAlert');
                 if (errorAlert) {
                     errorAlert.textContent = `Could not resolve origin "${typedOrigin}". Select a matching location, use GPS, or pick on the map.`;
                     errorAlert.classList.remove('hidden');
                 }
+                setStaleResultsState(true);
                 showToast(`Could not resolve origin "${typedOrigin}".`, 'warning');
                 return;
             }
@@ -4322,18 +4573,34 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
-    document.getElementById('btnSearchBST').addEventListener('click', runBSTPriceSearch);
+    document.getElementById('btnSearchBST').addEventListener('click', () => runBSTPriceSearch(true));
     ['bstMinPrice', 'bstMaxPrice'].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
             el.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
-                    runBSTPriceSearch();
+                    runBSTPriceSearch(true);
                 }
             });
         }
     });
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    if (themeToggleBtn && typeof window.toggleAppTheme === 'function') {
+        themeToggleBtn.addEventListener('click', window.toggleAppTheme);
+    }
+    const knapMandiSelect = document.getElementById('knapMandiSelect');
+    if (knapMandiSelect) {
+        knapMandiSelect.addEventListener('change', (e) => onKnapsackMandiChange(e.target.value));
+    }
+    const btnDispatchTruckMap = document.getElementById('btnDispatchTruckMap');
+    if (btnDispatchTruckMap) {
+        btnDispatchTruckMap.addEventListener('click', dispatchTruckToMap);
+    }
+    const closeLocModalXBtn = document.getElementById('closeLocModalXBtn');
+    if (closeLocModalXBtn) {
+        closeLocModalXBtn.addEventListener('click', closeLocationPromptModal);
+    }
     document.getElementById('langModalBtn').addEventListener('click', openLanguageModal);
     document.getElementById('tourBtn').addEventListener('click', startTour);
 
@@ -4352,17 +4619,58 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
     document.addEventListener('keydown', (e) => {
+        const activeModal = getOpenAccessibleModal();
+        if (e.key === 'Tab' && activeModal) {
+            const focusables = Array.from(activeModal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+                .filter(el => el.offsetParent !== null);
+            if (focusables.length > 0) {
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                if (e.shiftKey && (!activeModal.contains(document.activeElement) || document.activeElement === first)) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && (!activeModal.contains(document.activeElement) || document.activeElement === last)) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            }
+            return;
+        }
         if (e.key !== 'Escape') return;
         if (tourOverlay && !tourOverlay.classList.contains('hidden')) {
             closeTour();
-        } else if (modal && !modal.classList.contains('hidden')) {
-            closeLanguageModal(false);
-        } else if (locModal && !locModal.classList.contains('hidden')) {
-            closeLocationPromptModal();
-        } else if (infoLegalModal && !infoLegalModal.classList.contains('hidden')) {
+        } else if (activeModal === infoLegalModal) {
             closeLegalModal();
+        } else if (activeModal === locModal) {
+            closeLocationPromptModal();
+        } else if (activeModal === modal) {
+            closeLanguageModal(false, false);
+        } else if (mainNavLinks && mainNavLinks.classList.contains('mobile-open')) {
+            mainNavLinks.classList.remove('mobile-open');
+            if (mobileNavToggle) {
+                mobileNavToggle.setAttribute('aria-expanded', 'false');
+                mobileNavToggle.focus();
+            }
         }
     });
+
+    // Active header navigation scroll-spy
+    const navLinks = Array.from(document.querySelectorAll('.header-nav a.nav-item[href^="#"]'));
+    if (navLinks.length && 'IntersectionObserver' in window) {
+        const navTargets = navLinks
+            .map(a => ({ link: a, section: document.querySelector(a.getAttribute('href')) }))
+            .filter(item => item.section);
+        const spyObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (!entry.isIntersecting) return;
+                const match = navTargets.find(t => t.section === entry.target);
+                if (!match) return;
+                navLinks.forEach(l => l.classList.remove('active'));
+                match.link.classList.add('active');
+            });
+        }, { rootMargin: '-25% 0px -60% 0px' });
+        navTargets.forEach(t => spyObserver.observe(t.section));
+    }
     
     // Map View & Layer Control Event Listeners
     const btnAllIndia = document.getElementById('btnViewAllIndia');
@@ -4420,11 +4728,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const closeLangModalBtn = document.getElementById('closeLangModalBtn');
     if (closeLangModalBtn) {
-        closeLangModalBtn.addEventListener('click', () => closeLanguageModal(false));
+        closeLangModalBtn.addEventListener('click', () => closeLanguageModal(false, true));
     }
     const closeLangModalXBtn = document.getElementById('closeLangModalXBtn');
     if (closeLangModalXBtn) {
-        closeLangModalXBtn.addEventListener('click', () => closeLanguageModal(false));
+        closeLangModalXBtn.addEventListener('click', () => closeLanguageModal(false, false));
     }
 
     document.getElementById('tourNextBtn').addEventListener('click', nextTourStep);
