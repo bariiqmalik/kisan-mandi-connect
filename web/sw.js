@@ -1,11 +1,11 @@
-const CACHE_NAME = 'sahi-mandi-shell-v20261217v3';
+const CACHE_NAME = 'sahi-mandi-shell-v20261222v1';
 const CORE_ASSETS = [
     './',
     'index.html',
     'theme-init.js?v=20261217v1',
-    'style.css?v=20261217v3',
-    'app.js?v=20261217v3',
-    'i18n.js?v=20261217v3',
+    'style.css?v=20261222v1',
+    'app.js?v=20261222v1',
+    'i18n.js?v=20261222v1',
     'vendor/MarkerCluster.css',
     'vendor/MarkerCluster.Default.css',
     'vendor/leaflet.markercluster.js',
@@ -37,6 +37,11 @@ self.addEventListener('fetch', (event) => {
 
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) {
+        return;
+    }
+
+    // Never cache live government API responses in the app shell cache
+    if (url.pathname.startsWith('/api/')) {
         return;
     }
 

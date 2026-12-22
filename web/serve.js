@@ -76,6 +76,14 @@ const server = http.createServer((req, res) => {
         return;
     }
 
+    if (decodedPath === '/api/mandi-prices') {
+        const handler = require(path.join(WEB_DIR, 'api', 'mandi-prices.js'));
+        const urlObj = new URL(req.url || '/api/mandi-prices', 'http://localhost');
+        req.query = Object.fromEntries(urlObj.searchParams.entries());
+        handler(req, res);
+        return;
+    }
+
     if (decodedPath === '/' || decodedPath === '') decodedPath = '/index.html';
 
     const relPath = decodedPath.replace(/^\/+/, '');

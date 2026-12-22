@@ -5070,3 +5070,141 @@ input:focus-visible {
   color: #93C5FD !important;
 }
 
+/* ================================================================
+   REAL DATA MODE, LIVE AGMARKNET API & FTL LOGISTICS CONTROLS
+   ================================================================ */
+.benchmark-mode-badge {
+  background: rgba(15, 118, 110, 0.14);
+  border-color: rgba(20, 184, 166, 0.35);
+  color: #0F766E;
+}
+[data-theme="dark"] .benchmark-mode-badge {
+  background: rgba(20, 184, 166, 0.16);
+  color: #5EEAD4;
+  border-color: rgba(94, 234, 212, 0.35);
+}
+.live-connected-badge {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #15803D;
+}
+[data-theme="dark"] .live-connected-badge {
+  background: rgba(34, 197, 94, 0.22);
+  color: #4ADE80;
+}
+.benchmark-dot { background: #14B8A6 !important; box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.22); }
+.live-dot-green { background: #22C55E !important; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.28); }
+
+.ticker-api-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-primary-bd);
+  background: var(--accent-primary-lt);
+  color: var(--accent-primary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: var(--t-fast);
+}
+.ticker-api-btn:hover { background: var(--accent-primary); color: #FFFFFF; }
+[data-theme="dark"] .ticker-api-btn {
+  background: rgba(34, 197, 94, 0.15);
+  border-color: rgba(74, 222, 128, 0.38);
+  color: #4ADE80;
+}
+
+.data-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--accent-primary-bd);
+  border-left: 4px solid var(--accent-primary);
+  box-shadow: var(--shadow-xs);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+[data-theme="dark"] .data-status-banner {
+  background: rgba(16, 36, 30, 0.72);
+  border-color: rgba(52, 211, 153, 0.28);
+  border-left-color: #22C55E;
+}
+.banner-action-group {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.logistics-advanced-panel {
+  margin-top: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  padding: 10px 14px;
+}
+.logistics-advanced-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  list-style: none;
+}
+.logistics-summary-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-medium);
+  color: var(--text-secondary);
+}
+.logistics-advanced-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.logistics-toggles-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: center;
+}
+.toggle-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.toggle-check-row input[type="checkbox"] {
+  accent-color: var(--accent-primary);
+  width: 16px;
+  height: 16px;
+}
+.form-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-light);
+}
+
+
